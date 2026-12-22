@@ -77,9 +77,10 @@ class QuickAddViewModel(
      */
     fun recover() {
         if (mutableState.value != QuickAddState.Idle || job?.isActive == true) return
-        val eventTimeMs = savedState.get<Long>(KEY_EVENT)
+        // Recreated before the request began: nothing was interrupted, so it can still start normally.
+        val eventTimeMs = savedState.get<Long>(KEY_EVENT) ?: return
         job = viewModelScope.launch {
-            val saved = eventTimeMs != null && try {
+            val saved = try {
                 isSaved(eventTimeMs)
             } catch (cancelled: CancellationException) {
                 throw cancelled

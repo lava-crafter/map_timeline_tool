@@ -125,6 +125,15 @@ class QuickAddViewModelTest {
         assertEquals(listOf(1_000L), saved)
     }
 
+    @Test fun `window stopped by the lock screen before it was seen can still start`() {
+        val model = viewModel()
+        assertFalse(model.cancelLocating())
+        model.recover()
+        assertEquals(QuickAddState.Idle, model.state.value)
+        model.start()
+        assertEquals(QuickAddState.Locating, model.state.value)
+    }
+
     @Test fun `approximate permission explains itself instead of locating`() {
         val model = viewModel(precise = false)
         model.start()

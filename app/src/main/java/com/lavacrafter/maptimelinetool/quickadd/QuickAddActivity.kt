@@ -72,6 +72,9 @@ private const val CLOSE_AFTER_SAVE_MS = 2_000L
  * user leaves it, so Quick Add needs no background location access.
  */
 class QuickAddActivity : AppCompatActivity() {
+    /** A tap on the notification that the user has not seen the window for yet. */
+    private var startRequested = false
+
     private val viewModel: QuickAddViewModel by viewModels {
         QuickAddViewModel.factory(appGraph()) { hasPreciseLocationPermission() }
     }
@@ -82,7 +85,7 @@ class QuickAddActivity : AppCompatActivity() {
         syncLanguagePreferenceAtStart(appGraph().settingsManagementUseCase.getLanguagePreference().toUi())
         // The screen timeout may be shorter than a cold GPS start, and a dark screen would cancel the request.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (savedInstanceState == null) viewModel.start() else viewModel.recover()
+        if (savedInstanceState != null) viewModel.recover()
 
         // Not a composition effect: those pause while the window is stopped.
         lifecycleScope.launch {
@@ -116,12 +119,27 @@ class QuickAddActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        startRequested = true
+        if (hasWindowFocus()) startWhenVisible()
+    }
+
+    /** Focus means the user really sees the window; onCreate to onResume also run behind the lock screen. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) startWhenVisible()
+    }
+
+    private fun startWhenVisible() {
+        if (!startRequested && viewModel.state.value != QuickAddState.Idle) return
+        startRequested = false
         viewModel.start()
     }
 
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        // After a tap on the lock screen the system stops the window once while unlocking, then shows it.
+        if (viewModel.state.value == QuickAddState.Idle) return
         if (viewModel.cancelLocating()) {
             Toast.makeText(applicationContext, getString(R.string.quick_add_cancelled), Toast.LENGTH_SHORT).show()
         }
