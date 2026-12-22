@@ -21,6 +21,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
@@ -218,8 +220,14 @@ object LocationUtils {
             var failure: Exception? = null
             for (provider in active.toList()) {
                 try {
-                    // Callers run on IO threads without a Looper; a null looper throws there before API 30.
-                    lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        // The default quality is balanced, which keeps the GPS off for the fused provider.
+                        val request = LocationRequest.Builder(0L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+                        lm.requestLocationUpdates(provider, request, context.mainExecutor, listener)
+                    } else {
+                        // Callers run on IO threads without a Looper; a null looper throws there before API 30.
+                        lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                    }
                 } catch (error: SecurityException) {
                     // Permission may be revoked after the preceding check.
                     active -= provider

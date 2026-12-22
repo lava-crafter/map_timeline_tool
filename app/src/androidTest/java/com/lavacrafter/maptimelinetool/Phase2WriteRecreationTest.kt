@@ -155,7 +155,7 @@ class Phase2WriteRecreationTest {
             compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             f.release.complete(Unit)
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                assertTrue(f.vm.pointWrites!!.submit(PointWriteRequest.Add("committed while stopped", "", 1234,
+                assertTrue(f.vm.pointWrites!!.submit(PointWriteRequest.Add("committed while stopped", "", System.currentTimeMillis(),
                     emptySet(), null, PhotoPersistOptions(true, PhotoCompressFormat.JPEG, 90))))
             }
             runBlocking { withTimeout(5000) {
