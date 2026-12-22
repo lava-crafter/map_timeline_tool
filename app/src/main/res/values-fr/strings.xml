@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">Ne pas mettre en cache les nouvelles cartes</string>
     <string name="settings_cache_policy_wifi">Mettre en cache seulement en Wi‑Fi</string>
     <string name="settings_cache_policy_always">Toujours mettre en cache</string>
+    <string name="dialog_location_confirmation_late">Ce point a été commencé le %1$s, mais aucune position n\'a été trouvée à ce moment-là. L\'enregistrer avec votre position actuelle ?</string>
+    <string name="dialog_delete_title">Supprimer ?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" sera définitivement supprimé.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" et sa photo seront définitivement supprimés.</string>
+    <string name="dialog_delete_tag_message">L\'étiquette \"%1$s\" sera supprimée et retirée de tous les points. Les points sont conservés.</string>
 </resources>

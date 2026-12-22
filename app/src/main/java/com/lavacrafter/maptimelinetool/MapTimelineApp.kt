@@ -73,6 +73,7 @@ class MapTimelineApp : Application() {
             } catch (error: Exception) {
                 Log.e("MapTimelineApp", "Startup data repair failed", error)
             }
+            deleteOldSharedBackups(File(filesDir, "shared_backups"))
         }
         val config = Configuration.getInstance()
         config.userAgentValue = packageName
@@ -80,7 +81,7 @@ class MapTimelineApp : Application() {
         config.osmdroidBasePath = basePath
         config.osmdroidTileCache = File(basePath, "tiles")
         // The tile DB trims itself once, when it is first opened; apply the cap before any MapView exists.
-        applyMapCachePolicy(this, graph.settingsManagementUseCase.getMapTileSourceId())
+        applyMapCachePolicy()
         val quickAddEnabled = graph.settingsManagementUseCase.getQuickAddNotificationEnabled()
         graph.quickAddPassiveLocationUpdater.refreshRegistration(
             isQuickAddNotificationAvailable(quickAddEnabled)

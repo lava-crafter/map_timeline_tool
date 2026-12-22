@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">No guardar mapas nuevos</string>
     <string name="settings_cache_policy_wifi">Guardar solo con Wi‑Fi</string>
     <string name="settings_cache_policy_always">Guardar mapas siempre</string>
+    <string name="dialog_location_confirmation_late">Este punto se empezó a las %1$s, pero entonces no se encontró ninguna ubicación. ¿Guardarlo con tu ubicación actual?</string>
+    <string name="dialog_delete_title">¿Eliminar?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" se eliminará de forma permanente.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" y su foto se eliminarán de forma permanente.</string>
+    <string name="dialog_delete_tag_message">La etiqueta \"%1$s\" se eliminará y se quitará de todos los puntos. Los puntos se conservan.</string>
 </resources>

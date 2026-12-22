@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.lavacrafter.maptimelinetool.R
 import com.lavacrafter.maptimelinetool.resolvePointPhotoFile
 import com.lavacrafter.maptimelinetool.data.PointEntity
@@ -98,6 +99,8 @@ fun EditPointDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
+        // Dismissing discards the edits; a tap beside the dialog (e.g. to hide the keyboard) must not.
+        properties = DialogProperties(dismissOnClickOutside = false),
         confirmButton = {
             TextButton(onClick = { onSave(sanitizePointTitle(title).ifBlank { point.title }, sanitizePointNote(note), currentPhotoPath) }, enabled = !isSaving) {
                 Text(stringResource(R.string.action_save))
@@ -389,9 +392,12 @@ private fun formatLocationProvider(provider: String): String {
 
 private fun formatLocationFixAge(savedAtMs: Long, fixTimeMs: Long?): String? {
     val fixTime = fixTimeMs?.takeIf { it > 0L } ?: return null
-    val deltaMs = (savedAtMs - fixTime).coerceAtLeast(0L)
-    val seconds = deltaMs / 1000L
-    return when {
+    val deltaMs = savedAtMs - fixTime
+    val seconds = kotlin.math.abs(deltaMs) / 1000L
+    // A fix clearly later than the event may be from another place; show that instead of "0s".
+    val sign = if (deltaMs < -MAX_DRAFT_DRIFT_MS) "+" else ""
+    if (deltaMs < 0 && sign.isEmpty()) return "0s"
+    return sign + when {
         seconds < 60L -> "${seconds}s"
         seconds < 3600L -> "${seconds / 60L}m"
         seconds < 86400L -> "${seconds / 3600L}h"

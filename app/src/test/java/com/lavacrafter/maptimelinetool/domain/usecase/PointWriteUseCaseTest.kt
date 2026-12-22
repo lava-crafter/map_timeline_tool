@@ -265,6 +265,24 @@ class PointWriteUseCaseTest {
     }
 
     @Test
+    fun `import recognizes stored points in files that only kept whole seconds`() = runBlocking {
+        val existing = point().copy(id = 10L, timestamp = 1_710_000_000_123L)
+        val repo = FakePointRepository().apply { inserted += existing }
+        val writer = PointWriteUseCase(repo, snapshotPort(), {})
+
+        val result = writer.importPoints(listOf(
+            point().copy(timestamp = 1_710_000_000_000L),
+            // Another second, other coordinates, or its own milliseconds: a different point.
+            point().copy(timestamp = 1_710_000_001_000L),
+            point().copy(timestamp = 1_710_000_000_000L, latitude = 1.5),
+            point().copy(timestamp = 1_710_000_000_456L)
+        ))
+
+        assertEquals(PointWriteUseCase.ImportResult(imported = 3, duplicates = 1), result)
+        assertEquals(existing, repo.inserted.first())
+    }
+
+    @Test
     fun `editing a point whose unchanged photo is missing still saves`() = runBlocking {
         val old = point().copy(id = 10L, photoPath = "gone.jpg")
         val repo = FakePointRepository().apply { inserted += old }

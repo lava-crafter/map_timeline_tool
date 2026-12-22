@@ -255,4 +255,9 @@
     <string name="settings_cache_policy_disabled">新しい地図をキャッシュしない</string>
     <string name="settings_cache_policy_wifi">Wi‑Fi のみでキャッシュする</string>
     <string name="settings_cache_policy_always">常にキャッシュする</string>
+    <string name="dialog_location_confirmation_late">このポイントは %1$s に追加を開始しましたが、そのとき位置を取得できませんでした。現在の位置で保存しますか？</string>
+    <string name="dialog_delete_title">削除しますか？</string>
+    <string name="dialog_delete_point_message">\"%1$s\" は完全に削除されます。</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" と写真は完全に削除されます。</string>
+    <string name="dialog_delete_tag_message">タグ \"%1$s\" を削除し、すべてのポイントから外します。ポイントは残ります。</string>
 </resources>

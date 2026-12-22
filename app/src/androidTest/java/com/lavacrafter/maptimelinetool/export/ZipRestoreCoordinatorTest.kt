@@ -89,6 +89,31 @@ class ZipRestoreCoordinatorTest {
         }
     }
 
+    @Test fun unreadablePhotoIsRestoredAsIsInsteadOfRejectingTheBackup() = runBlocking {
+        fixture { context, database, repository, archive ->
+            val source = File(context.cacheDir, "unreadable_source").apply { mkdirs() }
+            val contents = listOf(byteArrayOf(), "not an image".toByteArray(), jpeg(8))
+            contents.forEachIndexed { index, bytes ->
+                File(source, "image_$index.jpg").writeBytes(bytes)
+                database.pointDao().insert(PointEntity(timestamp = 1_710_000_000_000L + index,
+                    latitude = 10.0, longitude = 20.0, title = "Point $index", note = "", photoPath = "image_$index.jpg"))
+            }
+            FullBackupAssembler(repository).assemble().writeZip(archive.outputStream(),
+                { name -> File(source, name) }, SettingsStore.exportBackupJson(context), "test")
+            database.clearAllTables()
+
+            val state = MutableStateFlow<RestoreState>(RestoreState.Idle)
+            ZipRestoreCoordinator(context, repository).restore(Uri.fromFile(archive), state,
+                viewModel(repository)::importZipData)
+
+            assertEquals(RestoreState.Success(3), state.value)
+            val restored = database.pointDao().getAll().sortedBy { it.timestamp }
+            contents.forEachIndexed { index, bytes ->
+                assertTrue(bytes.contentEquals(File(context.filesDir, "point_photos/${restored[index].photoPath}").readBytes()))
+            }
+        }
+    }
+
     @Test fun dbFailureRollsBackAndCleansStagedPhotos() = runBlocking {
         smallFixture { context, database, repository, archive ->
             val failing = object : PointRepositoryGateway by repository {

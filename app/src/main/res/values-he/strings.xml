@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">לא לשמור מפות חדשות</string>
     <string name="settings_cache_policy_wifi">לשמור רק ב־Wi‑Fi</string>
     <string name="settings_cache_policy_always">לשמור תמיד</string>
+    <string name="dialog_location_confirmation_late">הוספת הנקודה התחילה ב-%1$s, אך לא נמצא אז מיקום. לשמור אותה עם המיקום הנוכחי?</string>
+    <string name="dialog_delete_title">למחוק?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" יימחק לצמיתות.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" והתמונה המצורפת יימחקו לצמיתות.</string>
+    <string name="dialog_delete_tag_message">התגית \"%1$s\" תימחק ותוסר מכל הנקודות. הנקודות יישמרו.</string>
 </resources>

@@ -42,7 +42,11 @@
     <string name="dialog_title_edit_point">Edit Point</string>
     <string name="dialog_location_confirmation_title">Save with fallback location?</string>
     <string name="dialog_location_confirmation_approximate">Location is approximate or from a recent previous fix. Save this point anyway?</string>
-    <string name="dialog_location_confirmation_stale">Only a stale last known location is available. Save this point anyway?</string>
+    <string name="dialog_location_confirmation_late">This point was started at %1$s, but no location was found then. Save it with your current location?</string>
+    <string name="dialog_delete_title">Delete?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" will be permanently deleted.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" and its photo will be permanently deleted.</string>
+    <string name="dialog_delete_tag_message">Tag \"%1$s\" will be deleted and removed from all points. The points are kept.</string>
     <string name="dialog_title_label">Name</string>
     <string name="dialog_note_label">Note (optional)</string>
     <string name="action_save">Save</string>
@@ -80,7 +84,7 @@
     <string name="toast_point_auto_saved_last_known">Point auto-saved using recent last known location</string>
     <string name="toast_point_auto_saved_stale">Point auto-saved using stale last known location</string>
     <string name="toast_location_unavailable_save_failed">No recent usable location. Get a new fix and try again. Point not saved.</string>
-    <string name="toast_auto_save_location_failed">Auto-save needs a fresh precise location. Point not saved; you can save manually.</string>
+    <string name="toast_auto_save_location_failed">Auto-save could not find your location. Point not saved; move to a clearer area and tap Save.</string>
     <string name="toast_quick_add_saved_from_cache">Quick Add saved using a recent accurate cached location</string>
     <string name="toast_quick_add_saved_from_fresh">Quick Add saved using a fresh precise location</string>
     <string name="toast_quick_add_failed_no_fresh_accurate_location">Quick Add could not get a fresh accurate location. Point not saved.</string>

@@ -209,9 +209,10 @@ object ZipImporter {
         val referencedPhotoPaths = points.mapNotNull { it.photoPath?.let(::normalizePhotoRelPath) }.toSet()
         require(referencedPhotoPaths.containsAll(importedPhotoMetadata.keys)) { "Unreferenced backup photos" }
         val tagIds = tags.mapTo(HashSet(tags.size)) { it.legacyId }
-        require(pointTags.all { it.pointIndex in points.indices && it.legacyTagId in tagIds }) {
-            "Invalid point-tag reference in backup"
-        }
+        require(pointTags.all { it.pointIndex in points.indices }) { "Invalid point-tag reference in backup" }
+        // Releases up to 0.1.9 kept a deleted tag's relations and exported them without the tag. Such a
+        // relation carries no information, so drop it instead of rejecting the whole backup.
+        val usablePointTags = pointTags.filter { it.legacyTagId in tagIds }
         photoMetadata.forEach { (path, declared) ->
             importedPhotoMetadata[path]?.let { actual ->
                 require(declared.sha256 == null || declared.sha256.equals(actual.sha256, ignoreCase = true)) {
@@ -239,7 +240,7 @@ object ZipImporter {
         return ImportStats(
             points = resolvedPoints,
             tags = tags,
-            pointTags = pointTags,
+            pointTags = usablePointTags,
             importedPhotoCount = photoMapping.size,
             missingPhotoCount = missingPhotoCount,
             settingsJson = settingsJson,

@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">Не кэшировать новые карты</string>
     <string name="settings_cache_policy_wifi">Кэшировать только по Wi‑Fi</string>
     <string name="settings_cache_policy_always">Кэшировать всегда</string>
+    <string name="dialog_location_confirmation_late">Добавление точки начато в %1$s, но местоположение тогда не было найдено. Сохранить с текущим местоположением?</string>
+    <string name="dialog_delete_title">Удалить?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" будет удалено навсегда.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" и фотография будут удалены навсегда.</string>
+    <string name="dialog_delete_tag_message">Метка \"%1$s\" будет удалена и снята со всех точек. Сами точки сохранятся.</string>
 </resources>

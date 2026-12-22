@@ -38,8 +38,8 @@ object MetadataCsvParser {
             val id = row[idIndex].trim().toLongOrNull()
                 ?: malformed("Invalid tag_id in tags.csv row ${rowNumber + 2}")
             require(id >= 0) { "Negative tag_id in tags.csv row ${rowNumber + 2}" }
-            val name = sanitizeTagName(row[nameIndex].trim())
-            require(name.isNotEmpty()) { "Empty tag name in tags.csv row ${rowNumber + 2}" }
+            // Early releases allowed blank tag names; use the name the current exporter gives them.
+            val name = sanitizeTagName(row[nameIndex].trim()).ifBlank { "tag_$id" }
             ZipImporter.ImportedTag(id, name)
         }
     }

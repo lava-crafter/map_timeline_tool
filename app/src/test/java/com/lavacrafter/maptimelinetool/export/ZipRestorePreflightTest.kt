@@ -74,8 +74,18 @@ class ZipRestorePreflightTest {
         assertThrows(IllegalArgumentException::class.java) {
             restore(zip(listOf("backup_manifest.json" to manifest, "points.csv" to csv,
                 "tags.csv" to "tag_id,name\n1,Work\n",
-                "point_tags.csv" to "point_index,tag_id\n0,2\n")))
+                "point_tags.csv" to "point_index,tag_id\n1,1\n")))
         }
+    }
+
+    /** What 0.1.9 and older wrote after a used tag was deleted or a tag was renamed to blank. */
+    @Test fun relationsToDeletedTagsAndBlankTagNamesDoNotRejectTheBackup() {
+        val restored = restore(zip(listOf("backup_manifest.json" to manifest, "points.csv" to csv,
+            "tags.csv" to "tag_id,name\n1,\n",
+            "point_tags.csv" to "point_index,tag_id\n0,1\n0,2\n")))
+        assertEquals(1, restored.points.size)
+        assertEquals(listOf(ZipImporter.ImportedTag(1L, "tag_1")), restored.tags)
+        assertEquals(listOf(1L), restored.pointTags.map { it.legacyTagId })
     }
 
     @Test fun rejectsMalformedCanonicalPointField() {

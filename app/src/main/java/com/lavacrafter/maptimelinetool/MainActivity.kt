@@ -112,7 +112,6 @@ import com.lavacrafter.maptimelinetool.ui.SettingsStore
 import com.lavacrafter.maptimelinetool.ui.SettingsViewModel
 import com.lavacrafter.maptimelinetool.ui.downloadTileSourceById
 import com.lavacrafter.maptimelinetool.ui.ZoomButtonBehavior
-import com.lavacrafter.maptimelinetool.ui.applyMapCachePolicy
 import com.lavacrafter.maptimelinetool.ui.resolveMapTileAccessPolicy
 import com.lavacrafter.maptimelinetool.ui.applyLanguagePreference
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveQuality
@@ -124,6 +123,8 @@ import com.lavacrafter.maptimelinetool.ui.theme.MapTimelineToolTheme
 import kotlinx.coroutines.launch
 import java.io.IOException
 import com.lavacrafter.maptimelinetool.ui.PointWriteState
+import com.lavacrafter.maptimelinetool.ui.isLocatedAfterEvent
+import com.lavacrafter.maptimelinetool.text.formatPointTimestamp
 import com.lavacrafter.maptimelinetool.ui.PointWriteRequest
 import com.lavacrafter.maptimelinetool.ui.LocationAction
 import com.lavacrafter.maptimelinetool.ui.LocationPermissionRequest
@@ -218,6 +219,8 @@ class MainActivity : AppCompatActivity() {
                 val tagsState = viewModel.tags.collectAsState().value
                 var editingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
                 var selectedTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var confirmDeletePointId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var confirmDeleteTagId by rememberSaveable { mutableStateOf<Long?>(null) }
                 val editingTag = editingTagId?.let { id -> tagsState.firstOrNull { it.id == id } }
                 val selectedTag = selectedTagId?.let { id -> tagsState.firstOrNull { it.id == id } }
 
@@ -593,9 +596,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                LaunchedEffect(settingsState.cachePolicy, settingsState.satelliteCachePolicy, settingsState.mapTileSourceId, networkStatus) {
-                    applyMapCachePolicy(context, settingsState.mapTileSourceId)
-                }
                 fun deletePhotoOnIo(path: String?) {
                     scope.launch(Dispatchers.IO) {
                         graph.photoCommitGuard.withLock {
@@ -798,6 +798,7 @@ class MainActivity : AppCompatActivity() {
                             pendingTimestamp = request.eventTimeMs
                             newPointSelectedTagIds = settingsState.defaultTagIds
                             showDialog = true
+                            pointWrites.locateDraft(request.eventTimeMs)
                         }
                         LocationAction.MAP_CENTER, LocationAction.DOWNLOAD_CENTER -> {
                             centerTarget = request.action.name
@@ -1171,10 +1172,14 @@ class MainActivity : AppCompatActivity() {
                                         onOpenTag = { tag -> selectedTagId = tag.id },
                                         onEditTag = { tag -> editingTagId = tag.id },
                                         onTogglePin = { tag, shouldPin ->
-                                            if (shouldPin && settingsState.pinnedTagIds.size >= 3) {
+                                            // Releases up to 0.1.9 left deleted tags pinned; they are invisible here
+                                            // and must not use up a slot.
+                                            val existingIds = tagsState.mapTo(HashSet()) { it.id }
+                                            val pinned = settingsState.pinnedTagIds.filterTo(LinkedHashSet()) { it in existingIds }
+                                            if (shouldPin && pinned.size >= 3) {
                                                 showPinLimitDialog = true
                                             } else {
-                                                val updated = if (shouldPin) settingsState.pinnedTagIds + tag.id else settingsState.pinnedTagIds - tag.id
+                                                val updated = if (shouldPin) pinned + tag.id else pinned - tag.id
                                                 settingsViewModel.setPinnedTagIds(updated)
                                             }
                                         }
@@ -1434,12 +1439,14 @@ class MainActivity : AppCompatActivity() {
                         title = { Text(stringResource(R.string.dialog_location_confirmation_title)) },
                         text = {
                             Text(
-                                stringResource(
-                                    when (confirmation.decision.quality) {
-                                        LocationSaveQuality.LAST_KNOWN_STALE -> R.string.dialog_location_confirmation_stale
-                                        else -> R.string.dialog_location_confirmation_approximate
-                                    }
-                                )
+                                if (confirmation.isLocatedAfterEvent()) {
+                                    stringResource(
+                                        R.string.dialog_location_confirmation_late,
+                                        formatPointTimestamp(confirmation.request.eventTimeMs)
+                                    )
+                                } else {
+                                    stringResource(R.string.dialog_location_confirmation_approximate)
+                                }
                             )
                         },
                         confirmButton = {
@@ -1563,7 +1570,7 @@ class MainActivity : AppCompatActivity() {
                         },
                         onDelete = {
                             if (!editWriteInProgress && pendingEditPhotoUri == null && initializedEditingPointId == point.id) {
-                                pointWrites.submit(PointWriteRequest.Delete(point.id, editingPointPhotoPath))
+                                confirmDeletePointId = point.id
                             }
                         },
                         onDismiss = {
@@ -1572,6 +1579,23 @@ class MainActivity : AppCompatActivity() {
                                 resetEditingPointState()
                             }
                         }
+                    )
+                }
+
+                if (editingPoint != null && confirmDeletePointId == editingPoint.id) {
+                    DeleteConfirmationDialog(
+                        message = stringResource(
+                            if (editingPoint.photoPath.isNullOrBlank()) R.string.dialog_delete_point_message
+                            else R.string.dialog_delete_point_with_photo_message,
+                            editingPoint.title
+                        ),
+                        onConfirm = {
+                            confirmDeletePointId = null
+                            if (!editWriteInProgress && pendingEditPhotoUri == null) {
+                                pointWrites.submit(PointWriteRequest.Delete(editingPoint.id, editingPointPhotoPath))
+                            }
+                        },
+                        onDismiss = { confirmDeletePointId = null }
                     )
                 }
 
@@ -1602,7 +1626,13 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         },
-                        onDelete = {
+                        onDelete = { if (!tagWriteInProgress) confirmDeleteTagId = tag.id },
+                        onDismiss = { if (!tagWriteInProgress) editingTagId = null }
+                    )
+                    if (confirmDeleteTagId == tag.id) DeleteConfirmationDialog(
+                        message = stringResource(R.string.dialog_delete_tag_message, tag.name),
+                        onConfirm = {
+                            confirmDeleteTagId = null
                             if (!tagWriteInProgress) {
                                 tagWriteInProgress = true
                                 scope.launch {
@@ -1622,7 +1652,7 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         },
-                        onDismiss = { if (!tagWriteInProgress) editingTagId = null }
+                        onDismiss = { confirmDeleteTagId = null }
                     )
                 }
 

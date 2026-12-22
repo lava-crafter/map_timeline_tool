@@ -139,7 +139,11 @@ class PointWriteUseCase(
                 // Only rows that existed before this import count as duplicates, so importing a file again is
                 // idempotent while rows within one file stay as the file has them. A match is skipped rather than
                 // overwritten: a legacy CSV carries no photo or sensor data and would erase the existing row's.
-                val fresh = pointsList.filter { p -> repository.findByImportKey(p.timestamp, p.latitude, p.longitude) == null }
+                val fresh = pointsList.filter { p ->
+                    repository.findByImportKey(p.timestamp, p.latitude, p.longitude) == null &&
+                        (!hasWholeSecondTimestamp(p.timestamp) ||
+                            repository.findByImportKeyInSecond(p.timestamp, p.latitude, p.longitude) == null)
+                }
                 fresh.forEach { p ->
                     photoCommitGuard.requirePhoto(p.photoPath)
                     val normalizedPoint = p.copy(

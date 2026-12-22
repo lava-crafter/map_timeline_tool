@@ -14,12 +14,15 @@ import com.lavacrafter.maptimelinetool.text.sanitizePointTitle
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface PointWriteRequest {
     data class Add(val title: String, val note: String, val eventTimeMs: Long,
@@ -40,6 +43,10 @@ sealed interface PointWriteState {
         val locationUnavailable: Boolean = false) : PointWriteState
 }
 
+/** The only fix available was taken well after the user tapped Add, possibly at another place. */
+internal fun PointWriteState.ConfirmLocation.isLocatedAfterEvent(): Boolean =
+    decision.location?.fixTimeMs?.let { it - request.eventTimeMs > MAX_DRAFT_DRIFT_MS } == true
+
 /** Application-context photo adapter; never retains an Activity or its callbacks. */
 interface PointOperationPhotos {
     suspend fun prepare(path: String?, options: PhotoPersistOptions): PreparedPhoto
@@ -47,6 +54,13 @@ interface PointOperationPhotos {
     suspend fun commitCleanup(photo: PreparedPhoto)
     suspend fun deleteUnlessReferenced(path: String?)
 }
+
+/** Past this distance from its event time, a new fix may describe a different place than the point does. */
+internal const val MAX_DRAFT_DRIFT_MS = 2 * 60 * 1000L
+/** How long a save waits for a draft fix that is still being acquired before it resolves on its own. */
+private const val DRAFT_FIX_WAIT_MS = 5_000L
+/** A draft fix at least this good is used as is; otherwise a prompt save looks for a better one. */
+private const val GOOD_DRAFT_ACCURACY_METERS = 25f
 
 /** One operation owns resolve -> confirmation -> prepare -> core commit -> cleanup -> terminal state. */
 class PointWriteOperations(
@@ -57,11 +71,69 @@ class PointWriteOperations(
     private val photos: PointOperationPhotos,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val saveConfirmation: (PointWriteState.ConfirmLocation?) -> Unit = {},
-    initialConfirmation: PointWriteState.ConfirmLocation? = null
+    initialConfirmation: PointWriteState.ConfirmLocation? = null,
+    private val resolveDraftLocation: suspend (LocationSaveFlow) -> LocationSaveDecision = resolveLocation
 ) {
+    private class LocatedDraft(val decision: LocationSaveDecision, val acquiredAtMs: Long)
+    private class DraftFix(val eventTimeMs: Long, val located: Deferred<LocatedDraft?>)
+
+    private var draftFix: DraftFix? = null
+
+
     private val mutableState = MutableStateFlow<PointWriteState>(initialConfirmation ?: PointWriteState.Idle)
     val state = mutableState.asStateFlow()
     private var job: Job? = null
+
+    /**
+     * Starts locating as soon as a new-point dialog opens. The point carries the time the user tapped Add, so it
+     * must also get that place, even if the phone is locked and the draft is saved much later somewhere else.
+     */
+    fun locateDraft(eventTimeMs: Long) {
+        draftFix?.located?.cancel()
+        draftFix = DraftFix(eventTimeMs, scope.async {
+            try {
+                // MANUAL_ADD returns every usable quality; the saving flow judges it again.
+                LocatedDraft(resolveDraftLocation(LocationSaveFlow.MANUAL_ADD), nowMs())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        })
+    }
+
+    private suspend fun resolveForDraft(eventTimeMs: Long, flow: LocationSaveFlow): LocationSaveDecision {
+        val located = draftFix?.takeIf { it.eventTimeMs == eventTimeMs }?.let { draft ->
+            withTimeoutOrNull(DRAFT_FIX_WAIT_MS) { draft.located.await() }.also { if (it == null) draft.located.cancel() }
+        }
+        val policy = LocationSavePolicy()
+        val atEvent = located?.let {
+            val precise = it.decision.quality == LocationSaveQuality.PRECISE_FRESH
+            policy.evaluate(
+                preciseLocation = it.decision.location.takeIf { precise },
+                fallbackLocation = it.decision.location.takeUnless { precise },
+                flow = flow,
+                nowMs = it.acquiredAtMs
+            )
+        }?.takeIf { it.canSave }
+        val atEventPrecise = atEvent?.takeIf { it.quality == LocationSaveQuality.PRECISE_FRESH }
+        if (nowMs() - eventTimeMs > MAX_DRAFT_DRIFT_MS) {
+            if (atEvent != null) return atEvent
+            // Only the current place is known now. Never pair it with the old time unasked.
+            if (flow != LocationSaveFlow.MANUAL_ADD) return policy.evaluate(null, null, flow, nowMs())
+            val current = resolveLocation(flow)
+            return current.copy(requiresManualConfirmation = current.canSave)
+        }
+        if (atEventPrecise?.location?.accuracyMeters?.let { it <= GOOD_DRAFT_ACCURACY_METERS } == true) return atEventPrecise
+        val current = resolveLocation(flow)
+        return when {
+            atEventPrecise == null -> if (current.canSave) current else atEvent ?: current
+            current.quality != LocationSaveQuality.PRECISE_FRESH -> atEventPrecise
+            (current.location?.accuracyMeters ?: Float.MAX_VALUE) <
+                (atEventPrecise.location?.accuracyMeters ?: Float.MAX_VALUE) -> current
+            else -> atEventPrecise
+        }
+    }
 
     // UI entry points are main-thread confined, setting state before launching prevents same-frame double taps.
     fun submit(request: PointWriteRequest): Boolean {
@@ -137,8 +209,16 @@ class PointWriteOperations(
                         return
                     }
                     val flow = if (request.autoSave) LocationSaveFlow.AUTO_SAVE else LocationSaveFlow.MANUAL_ADD
-                    val decision = if (confirmed == null) resolveLocation(flow) else LocationSavePolicy().evaluate(
-                        preciseLocation = null, fallbackLocation = confirmed.location, flow = flow, nowMs = nowMs())
+                    val decision = if (confirmed == null) resolveForDraft(request.eventTimeMs, flow) else {
+                        // A fix from around the event keeps describing it however long the prompt stays open;
+                        // one taken later describes "now" and expires.
+                        val fixTimeMs = confirmed.location?.fixTimeMs
+                        val judgedAtMs = if (fixTimeMs != null && fixTimeMs - request.eventTimeMs <= MAX_DRAFT_DRIFT_MS) {
+                            maxOf(fixTimeMs, request.eventTimeMs)
+                        } else nowMs()
+                        LocationSavePolicy().evaluate(preciseLocation = null, fallbackLocation = confirmed.location,
+                            flow = flow, nowMs = judgedAtMs)
+                    }
                     if (!decision.canSave || decision.location == null) {
                         unavailable = true
                         throw IllegalStateException("Location is no longer suitable for saving")

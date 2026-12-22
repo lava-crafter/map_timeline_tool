@@ -35,6 +35,7 @@ import com.lavacrafter.maptimelinetool.domain.model.Point
 import com.lavacrafter.maptimelinetool.domain.model.Tag
 import com.lavacrafter.maptimelinetool.domain.port.LocationProvider
 import com.lavacrafter.maptimelinetool.domain.repository.PointRepositoryGateway
+import com.lavacrafter.maptimelinetool.domain.usecase.ImportPointMatcher
 import com.lavacrafter.maptimelinetool.domain.usecase.PointWriteUseCase
 import com.lavacrafter.maptimelinetool.domain.usecase.TagManagementUseCase
 import com.lavacrafter.maptimelinetool.export.ZipImporter
@@ -64,7 +65,8 @@ class AppViewModel(
     private val locationProvider: LocationProvider,
     private val savedStateHandle: SavedStateHandle? = null,
     operationPhotos: PointOperationPhotos? = null,
-    resolveSaveLocation: (suspend (com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveFlow) -> com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveDecision)? = null
+    resolveSaveLocation: (suspend (com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveFlow) -> com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveDecision)? = null,
+    resolveDraftLocation: (suspend (com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveFlow) -> com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveDecision)? = resolveSaveLocation
 ) : AndroidViewModel(app) {
     data class ZipImportResult(
         val legacyTagIdToActualId: Map<Long, Long>
@@ -84,7 +86,8 @@ class AppViewModel(
     val pointWrites: PointWriteOperations? = operationPhotos?.let { photos ->
         PointWriteOperations(viewModelScope, repo, pointWriteUseCase, requireNotNull(resolveSaveLocation), photos,
             saveConfirmation = { savedStateHandle?.set("point_confirmation", it?.toBundle()) },
-            initialConfirmation = confirmationFromBundle(savedStateHandle?.get("point_confirmation")))
+            initialConfirmation = confirmationFromBundle(savedStateHandle?.get("point_confirmation")),
+            resolveDraftLocation = requireNotNull(resolveDraftLocation))
     }
     private val _centerResult = MutableStateFlow<CenterLocationResult?>(null)
     val centerResult = _centerResult.asStateFlow()
@@ -186,19 +189,14 @@ class AppViewModel(
     ): ZipImportResult {
         return repo.inTransaction {
             val pointIdByIndex = if (importStats.manifest.sections.tags) mutableMapOf<Int, Long>() else null
-            val existingPointsByKey = repo.getAll().groupBy { Triple(it.timestamp, it.latitude, it.longitude) }
-            val matchedPointIds = mutableSetOf<Long>()
+            val matcher = ImportPointMatcher(repo.getAll())
             val retiredPhotoPaths = mutableSetOf<String>()
             importStats.points.forEachIndexed { index, point ->
                 val normalizedPoint = point.copy(
                     title = sanitizePointTitle(point.title).ifBlank { formatPointTimestamp(point.timestamp) },
                     note = sanitizePointNote(point.note)
                 )
-                val key = Triple(normalizedPoint.timestamp, normalizedPoint.latitude, normalizedPoint.longitude)
-                val candidates = existingPointsByKey[key].orEmpty().filterNot { it.id in matchedPointIds }
-                val existing = candidates.firstOrNull {
-                    it.title == normalizedPoint.title && it.note == normalizedPoint.note
-                } ?: candidates.firstOrNull()
+                val existing = matcher.match(normalizedPoint)
                 val actualId = if (existing != null) {
                     val merged = mergeImportedPoint(existing, normalizedPoint, importStats.manifest)
                     existing.photoPath?.takeIf { it != merged.photoPath }?.let(retiredPhotoPaths::add)
@@ -208,7 +206,6 @@ class AppViewModel(
                     val newId = repo.insert(normalizedPoint.copy(id = 0))
                     newId
                 }
-                matchedPointIds += actualId
                 pointIdByIndex?.set(index, actualId)
             }
 
@@ -249,10 +246,20 @@ class AppViewModel(
         manifest: com.lavacrafter.maptimelinetool.export.BackupManifest
     ): Point {
         val overwriteSensors = manifest.version >= 2 && manifest.sections.sensors
+        // Archives before version 2 may predate the location-quality columns.
+        val overwriteLocationQuality = manifest.version >= 2
         fun <T> sensor(importedValue: T?, existingValue: T?): T? =
             if (overwriteSensors) importedValue else importedValue ?: existingValue
         return imported.copy(
             id = existing.id,
+            // The row may have matched by second only; the stored time is the more precise one.
+            timestamp = existing.timestamp,
+            locationAccuracyMeters = if (overwriteLocationQuality) imported.locationAccuracyMeters
+                else imported.locationAccuracyMeters ?: existing.locationAccuracyMeters,
+            locationFixTimeMs = if (overwriteLocationQuality) imported.locationFixTimeMs
+                else imported.locationFixTimeMs ?: existing.locationFixTimeMs,
+            locationProvider = if (overwriteLocationQuality) imported.locationProvider
+                else imported.locationProvider ?: existing.locationProvider,
             pressureHpa = sensor(imported.pressureHpa, existing.pressureHpa),
             ambientLightLux = sensor(imported.ambientLightLux, existing.ambientLightLux),
             accelerometerX = sensor(imported.accelerometerX, existing.accelerometerX),
@@ -308,7 +315,9 @@ class AppViewModel(
                     locationProvider = graph.locationProvider,
                     savedStateHandle = createSavedStateHandle(),
                     operationPhotos = com.lavacrafter.maptimelinetool.AndroidPointOperationPhotos(app, graph.pointRepositoryGateway, graph.photoCommitGuard),
-                    resolveSaveLocation = { flow -> graph.locationSaveResolver.resolve(flow, 5_000L) }
+                    resolveSaveLocation = { flow -> graph.locationSaveResolver.resolve(flow, 5_000L) },
+                    // Runs while the user types, so a cold GPS start gets more time than a save may take.
+                    resolveDraftLocation = { flow -> graph.locationSaveResolver.resolve(flow, 15_000L) }
                 )
             }
         }

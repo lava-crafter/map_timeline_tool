@@ -71,9 +71,15 @@
     <string name="toast_quick_add_saved_from_fresh">快速打点已使用新的精确定位保存</string>
     <string name="toast_quick_add_failed_no_fresh_accurate_location">快速打点未能获取新的准确定位，未保存点位。</string>
     <string name="toast_quick_add_save_failed">快速打点未能保存点位，请重试。</string>
+    <string name="dialog_location_confirmation_title">用备用定位保存？</string>
+    <string name="dialog_location_confirmation_late">这个点是在 %1$s 开始添加的，但当时没有找到位置。要用现在的位置保存吗？</string>
+    <string name="dialog_delete_title">确认删除？</string>
+    <string name="dialog_delete_point_message">将永久删除“%1$s”。</string>
+    <string name="dialog_delete_point_with_photo_message">将永久删除“%1$s”及其照片。</string>
+    <string name="dialog_delete_tag_message">将删除标签“%1$s”，并从所有点位中移除；点位本身会保留。</string>
     <string name="dialog_location_confirmation_approximate">定位精度较低或来自近期历史定位。仍要保存吗？</string>
     <string name="toast_location_unavailable_save_failed">没有可用的近期定位，请重新获取后再试。点位未保存。</string>
-    <string name="toast_auto_save_location_failed">自动保存需要新鲜且精准的定位；点位未保存，可手动确认。</string>
+    <string name="toast_auto_save_location_failed">自动保存时没有找到当前位置，点位未保存。请移到开阔处，再点“保存”。</string>
     <string name="toast_quick_add_precise_permission_required">快速打点需要精确定位权限；只有近似定位时不会保存点位。</string>
     <string name="toast_quick_add_background_permission_required">Android 10 及以上要让快速打点在后台持续预热严格缓存，还需要后台定位权限。请先到系统设置中开启“始终允许”，再启用快速打点。</string>
     <string name="toast_noise_permission_denied">麦克风权限被拒绝，噪音采集保持关闭。</string>
@@ -324,4 +330,27 @@
     <string name="about_open_play">打开 Google Play 页面</string>
     <string name="about_repo_url">https://github.com/muchenjiang/map_timeline_tool</string>
     <string name="about_play_url">https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool</string>
+    <string name="toast_precise_location_failed">无法获取新的精确定位。请移到开阔处再试。</string>
+    <string name="toast_cache_clear_failed">清除地图缓存失败，请重新打开应用后再试。</string>
+    <string name="toast_point_added_approximate">已添加点位（近似位置）</string>
+    <string name="toast_point_added_last_known">已添加点位（使用最近一次已知位置）</string>
+    <string name="toast_point_added_stale">已添加点位（使用较旧的已知位置）</string>
+    <string name="toast_point_auto_saved">已自动保存点位</string>
+    <string name="toast_point_auto_saved_approximate">已自动保存点位（近似位置）</string>
+    <string name="toast_point_auto_saved_last_known">已自动保存点位（使用最近一次已知位置）</string>
+    <string name="toast_point_auto_saved_stale">已自动保存点位（使用较旧的已知位置）</string>
+    <string name="toast_quick_add_notification_permission_denied">通知权限被拒绝，快速打点保持关闭。</string>
+    <string name="toast_quick_add_notification_permission_required">快速打点通知被屏蔽，请先在系统设置中开启通知。</string>
+    <string name="label_location_quality">定位质量</string>
+    <string name="label_location_quality_summary">%1$s · %2$s · 定位距保存时间：%3$s</string>
+    <string name="label_location_accuracy">±%1$.0f 米</string>
+    <string name="label_location_accuracy_unknown">精度未知</string>
+    <string name="label_location_fix_age_unknown">时间未知</string>
+    <string name="label_location_provider_unknown">来源未知</string>
+    <string name="settings_quick_add_notification_label">快速打点通知</string>
+    <string name="map_download_cancel_title">暂停下载</string>
+    <string name="map_download_cancel_message">下载尚未完成，要怎么处理？</string>
+    <string name="map_download_cancel_abandon">放弃并删除</string>
+    <string name="map_download_cancel_keep">停止并保留</string>
+    <string name="map_download_cancel_resume">继续下载</string>
 </resources>

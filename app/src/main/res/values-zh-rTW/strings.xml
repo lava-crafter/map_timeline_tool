@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">不快取新地圖</string>
     <string name="settings_cache_policy_wifi">僅在 Wi‑Fi 快取</string>
     <string name="settings_cache_policy_always">一律快取</string>
+    <string name="dialog_location_confirmation_late">這個點是在 %1$s 開始新增的，但當時沒有找到位置。要用現在的位置儲存嗎？</string>
+    <string name="dialog_delete_title">確認刪除？</string>
+    <string name="dialog_delete_point_message">將永久刪除「%1$s」。</string>
+    <string name="dialog_delete_point_with_photo_message">將永久刪除「%1$s」及其照片。</string>
+    <string name="dialog_delete_tag_message">將刪除標籤「%1$s」，並從所有點位中移除；點位本身會保留。</string>
 </resources>

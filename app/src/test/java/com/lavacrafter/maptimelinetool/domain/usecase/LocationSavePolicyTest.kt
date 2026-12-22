@@ -86,11 +86,18 @@ class LocationSavePolicyTest {
     }
 
     @Test
-    fun autoSave_acceptsOnlyPreciseFresh() {
+    fun autoSave_acceptsUsableFixesButNotOldOnes() {
         val precise = GeoPoint(1.0, 2.0, accuracyMeters = 4f, fixTimeMs = nowMs - 100L)
         assertTrue(policy.evaluate(precise, null, LocationSaveFlow.AUTO_SAVE, nowMs).canSave)
-        assertFalse(policy.evaluate(null, precise, LocationSaveFlow.AUTO_SAVE, nowMs).canSave)
-        assertFalse(policy.evaluate(null, GeoPoint(1.0, 2.0, fixTimeMs = nowMs - 120_000L), LocationSaveFlow.AUTO_SAVE, nowMs).canSave)
+        // Like the released app: an approximate point beats a lost one, and its quality is reported.
+        val approximate = policy.evaluate(null, GeoPoint(1.0, 2.0, accuracyMeters = 400f, fixTimeMs = nowMs - 100L),
+            LocationSaveFlow.AUTO_SAVE, nowMs)
+        assertTrue(approximate.canSave)
+        assertFalse(approximate.requiresManualConfirmation)
+        assertEquals(LocationSaveQuality.FRESH_BUT_LOW_ACCURACY, approximate.quality)
+        assertTrue(policy.evaluate(null, GeoPoint(1.0, 2.0, fixTimeMs = nowMs - 120_000L), LocationSaveFlow.AUTO_SAVE, nowMs).canSave)
+        assertFalse(policy.evaluate(null, GeoPoint(1.0, 2.0, fixTimeMs = nowMs - 600_000L), LocationSaveFlow.AUTO_SAVE, nowMs).canSave)
+        assertFalse(policy.evaluate(null, precise, LocationSaveFlow.QUICK_ADD, nowMs).canSave)
     }
 
     @Test

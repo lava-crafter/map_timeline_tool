@@ -244,4 +244,9 @@
     <string name="label_lat_s">S (קו רוחב דרומי)</string>
     <string name="label_lon_e">E (קו אורך מזרחי)</string>
     <string name="label_lon_w">W (קו אורך מערבי)</string>
+    <string name="dialog_location_confirmation_late">הוספת הנקודה התחילה ב-%1$s, אך לא נמצא אז מיקום. לשמור אותה עם המיקום הנוכחי?</string>
+    <string name="dialog_delete_title">למחוק?</string>
+    <string name="dialog_delete_point_message">\"%1$s\" יימחק לצמיתות.</string>
+    <string name="dialog_delete_point_with_photo_message">\"%1$s\" והתמונה המצורפת יימחקו לצמיתות.</string>
+    <string name="dialog_delete_tag_message">התגית \"%1$s\" תימחק ותוסר מכל הנקודות. הנקודות יישמרו.</string>
 </resources>

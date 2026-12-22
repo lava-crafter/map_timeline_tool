@@ -256,4 +256,9 @@
     <string name="settings_cache_policy_disabled">عدم تخزين الخرائط الجديدة</string>
     <string name="settings_cache_policy_wifi">التخزين فقط عبر Wi‑Fi</string>
     <string name="settings_cache_policy_always">التخزين دائمًا</string>
+    <string name="dialog_location_confirmation_late">بدأت إضافة هذه النقطة في %1$s، ولكن لم يُعثر على موقع حينها. هل تريد حفظها بموقعك الحالي؟</string>
+    <string name="dialog_delete_title">هل تريد الحذف؟</string>
+    <string name="dialog_delete_point_message">سيتم حذف \"%1$s\" نهائيًا.</string>
+    <string name="dialog_delete_point_with_photo_message">سيتم حذف \"%1$s\" والصورة المرفقة نهائيًا.</string>
+    <string name="dialog_delete_tag_message">سيتم حذف الوسم \"%1$s\" وإزالته من جميع النقاط. ستبقى النقاط محفوظة.</string>
 </resources>

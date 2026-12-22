@@ -38,7 +38,7 @@ class PointWriteOperationsTest {
     @Test fun `resolving survives observer replacement and blocks double submit`() = runBlocking {
         val repo = OperationRepo(); val photos = OperationPhotos(); val release = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
-        val operations = PointWriteOperations(this, repo, writer(repo), { started.complete(Unit); release.await(); decision() }, photos)
+        val operations = PointWriteOperations(this, repo, writer(repo), { started.complete(Unit); release.await(); decision() }, photos, nowMs = { event })
         assertTrue(operations.submit(request()))
         started.await()
         val id = (operations.state.value as PointWriteState.Running).id
@@ -60,7 +60,7 @@ class PointWriteOperationsTest {
 
     @Test fun `database failure rolls back generated photo and preserves retry request`() = runBlocking {
         val repo = OperationRepo().apply { failInsert = true }; val photos = OperationPhotos()
-        val operations = PointWriteOperations(this, repo, writer(repo), { decision() }, photos)
+        val operations = PointWriteOperations(this, repo, writer(repo), { decision() }, photos, nowMs = { event })
         operations.submit(request())
         val failed = operations.terminal() as PointWriteState.Failure
         assertEquals(request(), failed.request); assertTrue(repo.rows.isEmpty())
@@ -75,10 +75,11 @@ class PointWriteOperationsTest {
     @Test fun `confirmation prevents auto submit and stale restored fix cannot commit`() = runBlocking {
         val repo = OperationRepo(); val photos = OperationPhotos()
         val confirmation = PointWriteState.ConfirmLocation("saved-id", request(),
-            LocationSaveDecision(LocationSaveQuality.LAST_KNOWN_RECENT, fix, true, true))
+            // Taken after the event, so it describes the time of the prompt and expires with it.
+            LocationSaveDecision(LocationSaveQuality.LAST_KNOWN_RECENT, fix.copy(fixTimeMs = event + 300_000), true, true))
         var saved: PointWriteState.ConfirmLocation? = confirmation
         val operations = PointWriteOperations(this, repo, writer(repo), { error("must not resolve") }, photos,
-            nowMs = { event + 3_601_001 }, saveConfirmation = { saved = it }, initialConfirmation = confirmation)
+            nowMs = { event + 300_000 + 3_600_001 }, saveConfirmation = { saved = it }, initialConfirmation = confirmation)
         assertFalse(operations.submit(request().copy(autoSave = true)))
         operations.confirmLocation("wrong"); assertEquals(confirmation, operations.state.value)
         operations.confirmLocation(confirmation.id)
@@ -88,12 +89,75 @@ class PointWriteOperationsTest {
         Unit
     }
 
+    private val place = GeoPoint(10.0, 20.0, 8f, event + 3_000, "gps")
+    private val elsewhere = GeoPoint(50.0, 60.0, 4f, event + 3_600_000, "gps")
+    private fun precise(point: GeoPoint) = LocationSaveDecision(LocationSaveQuality.PRECISE_FRESH, point, true, false)
+    private fun approximate(point: GeoPoint) =
+        LocationSaveDecision(LocationSaveQuality.FRESH_BUT_LOW_ACCURACY, point, true, true)
+    private val unavailable = LocationSaveDecision(LocationSaveQuality.UNAVAILABLE, null, false, false)
+
+    @Test fun `draft saved an hour later elsewhere keeps the place where it was started`() = runBlocking {
+        for (located in listOf(precise(place), approximate(place.copy(accuracyMeters = 200f)))) {
+            val repo = OperationRepo(); var now = event + 3_000
+            val operations = PointWriteOperations(this, repo, writer(repo), { precise(elsewhere) }, OperationPhotos(),
+                nowMs = { now }, resolveDraftLocation = { located })
+            operations.locateDraft(event); yield()
+            now = event + 3_600_000
+            operations.submit(request().copy(autoSave = true))
+            val success = operations.terminal() as PointWriteState.Success
+            assertEquals(located.quality, success.quality)
+            assertEquals(10.0, repo.rows.single().latitude, 0.0)
+        }
+    }
+
+    @Test fun `late draft without its own fix is never paired with the current place unasked`() = runBlocking {
+        val repo = OperationRepo(); var now = event + 3_600_000
+        val operations = PointWriteOperations(this, repo, writer(repo), { precise(elsewhere) }, OperationPhotos(),
+            nowMs = { now }, resolveDraftLocation = { unavailable })
+        operations.locateDraft(event)
+        operations.submit(request().copy(autoSave = true))
+        val failure = operations.terminal() as PointWriteState.Failure
+        assertTrue(failure.locationUnavailable); assertTrue(repo.rows.isEmpty())
+        operations.acknowledge(failure.id)
+
+        operations.submit(request())
+        val pending = withTimeout(5000) { operations.state.first { it is PointWriteState.ConfirmLocation } } as PointWriteState.ConfirmLocation
+        assertTrue(pending.isLocatedAfterEvent())
+        operations.confirmLocation(pending.id)
+        assertTrue(operations.terminal() is PointWriteState.Success)
+        assertEquals(50.0, repo.rows.single().latitude, 0.0)
+    }
+
+    @Test fun `prompt save prefers the more accurate fix and falls back to the draft fix`() = runBlocking {
+        val rough = precise(place.copy(accuracyMeters = 80f))
+        for ((current, expected) in listOf(precise(place.copy(latitude = 11.0)) to 11.0, unavailable to 10.0)) {
+            val repo = OperationRepo()
+            val operations = PointWriteOperations(this, repo, writer(repo), { current }, OperationPhotos(),
+                nowMs = { event + 3_000 }, resolveDraftLocation = { rough })
+            operations.locateDraft(event)
+            operations.submit(request())
+            assertTrue(operations.terminal() is PointWriteState.Success)
+            assertEquals(expected, repo.rows.single().latitude, 0.0)
+        }
+    }
+
+    @Test fun `fix from the event stays confirmable however long the prompt is open`() = runBlocking {
+        val repo = OperationRepo()
+        val confirmation = PointWriteState.ConfirmLocation("saved-id", request(), approximate(place))
+        val operations = PointWriteOperations(this, repo, writer(repo), { error("must not resolve") }, OperationPhotos(),
+            nowMs = { event + 48 * 3_600_000L }, initialConfirmation = confirmation)
+        assertFalse(confirmation.isLocatedAfterEvent())
+        operations.confirmLocation(confirmation.id)
+        assertTrue(operations.terminal() is PointWriteState.Success)
+        assertEquals(10.0, repo.rows.single().latitude, 0.0)
+    }
+
     @Test fun `confirmation snapshots request and dismiss checks operation id`() = runBlocking {
         val repo = OperationRepo(); val photos = OperationPhotos(); val tags = mutableSetOf(2L)
         var saved: PointWriteState.ConfirmLocation? = null
         val operations = PointWriteOperations(this, repo, writer(repo), {
             decision().copy(quality = LocationSaveQuality.FRESH_BUT_LOW_ACCURACY, requiresManualConfirmation = true)
-        }, photos, saveConfirmation = { saved = it })
+        }, photos, nowMs = { event }, saveConfirmation = { saved = it })
         operations.submit(request().copy(tagIds = tags)); tags.add(3)
         val pending = withTimeout(5000) { operations.state.first { it is PointWriteState.ConfirmLocation } } as PointWriteState.ConfirmLocation
         assertEquals(setOf(2L), pending.request.tagIds); assertEquals(pending, saved)
@@ -108,7 +172,7 @@ class PointWriteOperationsTest {
         val parent = SupervisorJob(); val owner = CoroutineScope(coroutineContext + parent)
         val operations = PointWriteOperations(owner, repo, writer(repo, noise = {
             noiseStarted.complete(Unit); awaitCancellation()
-        }, noiseEnabled = true), { decision() }, photos)
+        }, noiseEnabled = true), { decision() }, photos, nowMs = { event })
         operations.submit(request()); noiseStarted.await()
         assertTrue((operations.state.value as PointWriteState.Running).coreCommitted)
         parent.cancel()
@@ -122,7 +186,7 @@ class PointWriteOperationsTest {
         val parent = SupervisorJob()
         val operations = PointWriteOperations(CoroutineScope(coroutineContext + parent), repo, writer(repo, snapshot = {
             sampled.complete(Unit); awaitCancellation()
-        }), { decision() }, photos)
+        }), { decision() }, photos, nowMs = { event })
         operations.submit(request()); sampled.await(); parent.cancel()
         assertTrue(operations.terminal() is PointWriteState.Failure)
         assertTrue(repo.rows.isEmpty()); assertEquals(1, photos.rollbacks)
@@ -134,7 +198,7 @@ class PointWriteOperationsTest {
         val committed = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
         repo.afterTransaction = { committed.complete(Unit); release.await() }
         val parent = SupervisorJob()
-        val operations = PointWriteOperations(CoroutineScope(coroutineContext + parent), repo, writer(repo), { decision() }, photos)
+        val operations = PointWriteOperations(CoroutineScope(coroutineContext + parent), repo, writer(repo), { decision() }, photos, nowMs = { event })
         operations.submit(request()); committed.await(); parent.cancel(); release.complete(Unit)
         assertTrue(operations.terminal() is PointWriteState.Success)
         assertEquals(1, repo.rows.size); assertEquals(1, photos.commits)
@@ -146,7 +210,7 @@ class PointWriteOperationsTest {
         repo.rows += Point(id = 7, timestamp = event, latitude = 10.0, longitude = 20.0,
             title = formatPointTimestamp(event), note = "note", photoPath = "generated")
         // A fresh operations instance models the recreated ViewModel; the restored dialog auto-saves again.
-        val operations = PointWriteOperations(this, repo, writer(repo), { error("must not resolve") }, photos)
+        val operations = PointWriteOperations(this, repo, writer(repo), { error("must not resolve") }, photos, nowMs = { event })
         assertTrue(operations.submit(request().copy(autoSave = true)))
         val success = operations.terminal() as PointWriteState.Success
         assertEquals(7L, success.pointId); assertEquals(null, success.quality)
@@ -159,7 +223,7 @@ class PointWriteOperationsTest {
         val repo = OperationRepo(); val photos = OperationPhotos()
         // E.g. restored from another device's backup: same event time, different content.
         repo.rows += Point(id = 7, timestamp = event, latitude = 1.0, longitude = 2.0, title = "other", note = "")
-        val operations = PointWriteOperations(this, repo, writer(repo), { decision() }, photos)
+        val operations = PointWriteOperations(this, repo, writer(repo), { decision() }, photos, nowMs = { event })
         assertTrue(operations.submit(request()))
         val success = operations.terminal() as PointWriteState.Success
         assertTrue(success.pointId != 7L)
@@ -175,7 +239,7 @@ class PointWriteOperationsTest {
             val committed = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
             repo.afterTransaction = { committed.complete(Unit); release.await() }
             val parent = SupervisorJob()
-            val operations = PointWriteOperations(CoroutineScope(coroutineContext + parent), repo, writer(repo), { decision() }, photos)
+            val operations = PointWriteOperations(CoroutineScope(coroutineContext + parent), repo, writer(repo), { decision() }, photos, nowMs = { event })
             operations.submit(if (delete) PointWriteRequest.Delete(1, "candidate") else
                 PointWriteRequest.Edit(1, "edited", "new note", setOf(2), "candidate", request().options))
             committed.await(); parent.cancel(); release.complete(Unit)

@@ -35,6 +35,11 @@ interface PointRepositoryGateway {
     suspend fun getById(pointId: Long): Point? = getAll().firstOrNull { it.id == pointId }
     suspend fun isPhotoReferenced(photoPath: String): Boolean = getAll().any { it.photoPath == photoPath }
     suspend fun findByImportKey(timestamp: Long, latitude: Double, longitude: Double): Point?
+    /** A point with these coordinates whose time falls into the second starting at [secondStartMs]. */
+    suspend fun findByImportKeyInSecond(secondStartMs: Long, latitude: Double, longitude: Double): Point? =
+        getAll().firstOrNull {
+            it.timestamp in secondStartMs until secondStartMs + 1_000L && it.latitude == latitude && it.longitude == longitude
+        }
     suspend fun findByTimestamp(timestamp: Long): Point? = getAll().firstOrNull { it.timestamp == timestamp }
     suspend fun getPageAfterId(afterId: Long, limit: Int): List<Point>
 

@@ -69,6 +69,53 @@ class SharedBackupFilesTest {
     }
 
     @Test
+    fun `share that runs out of space drops the previous archive and retries once`() {
+        val directory = createTempDirectory("shared-backups-full").toFile()
+        try {
+            val previous = createSharedBackupFile(directory) { it.write(byteArrayOf(5)) }
+            var attempts = 0
+            val next = createSharedBackupFile(directory, isStorageFull = { true }) {
+                attempts++
+                if (previous.exists()) throw IOException("No space left on device")
+                it.write(byteArrayOf(6))
+            }
+            assertEquals(2, attempts)
+            assertEquals(listOf(next), directory.listFiles()!!.toList())
+
+            var failures = 0
+            assertThrows(IOException::class.java) {
+                createSharedBackupFile(directory, isStorageFull = { true }) {
+                    failures++
+                    throw IOException("No space left on device")
+                }
+            }
+            assertEquals(2, failures)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `startup cleanup removes only old generated archives`() {
+        val directory = createTempDirectory("shared-backups-old").toFile()
+        try {
+            val now = 1_800_000_000_000L
+            fun file(name: String, ageHours: Long) = File(directory, name).apply {
+                writeText("x"); setLastModified(now - ageHours * 3_600_000L)
+            }
+            val old = file("map_timeline_backup_20260101_123000.zip", 48)
+            val recent = file("map_timeline_backup_20260102_123000.zip", 1)
+            val unrelated = file("someone_elses_backup.zip", 48)
+            deleteOldSharedBackups(directory, nowMs = now)
+            assertFalse(old.exists())
+            assertTrue(recent.exists())
+            assertTrue(unrelated.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `cancelled share propagates cancellation and preserves the last finished backup`() {
         val directory = createTempDirectory("shared-backups-cancelled").toFile()
         try {

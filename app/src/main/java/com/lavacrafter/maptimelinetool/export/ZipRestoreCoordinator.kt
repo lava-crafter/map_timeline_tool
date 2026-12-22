@@ -108,9 +108,12 @@ class ZipRestoreCoordinator(
                             photo.outputStream().buffered().use { output -> input.copyTo(output) }
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             BitmapFactory.decodeFile(photo.absolutePath, bounds)
-                            require(bounds.outWidth in 1..40_000 && bounds.outHeight in 1..40_000 &&
-                                bounds.outWidth.toLong() * bounds.outHeight <= 250_000_000L) {
-                                "Invalid or oversized image in backup: $entryName"
+                            // A file this device cannot decode (empty camera result, unsupported format) is
+                            // kept as it was: it must not make every other point in the backup unrestorable.
+                            val decodable = bounds.outWidth > 0 && bounds.outHeight > 0
+                            require(!decodable || (bounds.outWidth <= 40_000 && bounds.outHeight <= 40_000 &&
+                                bounds.outWidth.toLong() * bounds.outHeight <= 250_000_000L)) {
+                                "Oversized image in backup: $entryName"
                             }
                             photo.name
                         }
