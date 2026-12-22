@@ -206,7 +206,7 @@
     <string name="about_open_play">Open Google Play page</string>
     <string name="about_repo_url">https://github.com/muchenjiang/map_timeline_tool</string>
     <string name="about_play_url">https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool</string>
-    <string name="about_privacy_url" translatable="false">https://github.com/muchenjiang/map_timeline_tool/blob/main/docs/privacy.md</string>
+    <string name="about_privacy_url" translatable="false">https://github.com/lava-crafter/map_timeline_tool/blob/main/docs/privacy.md</string>
     <string name="about_project_license_title">App license</string>
     <string name="about_project_license_summary">Map Timeline Tool is published as open source under the Apache-2.0 license.</string>
     <string name="about_project_apache_title">Apache-2.0 (original text)</string>
