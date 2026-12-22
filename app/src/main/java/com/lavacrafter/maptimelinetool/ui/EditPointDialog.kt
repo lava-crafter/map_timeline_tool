@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.lavacrafter.maptimelinetool.R
 import com.lavacrafter.maptimelinetool.resolvePointPhotoFile
 import com.lavacrafter.maptimelinetool.data.PointEntity
@@ -62,6 +64,7 @@ fun EditPointDialog(
     quickTags: List<TagEntity>,
     tags: List<TagEntity>,
     selectedTagIds: Set<Long>,
+    isSaving: Boolean = false,
     onToggleTag: (Long) -> Unit,
     onOpenTagPicker: () -> Unit,
     currentPhotoPath: String?,
@@ -72,10 +75,16 @@ fun EditPointDialog(
     onSharePhoto: () -> Unit,
     onSave: (String, String, String?) -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    draftTitle: String? = null,
+    draftNote: String? = null,
+    onDraftTitleChange: ((String) -> Unit)? = null,
+    onDraftNoteChange: ((String) -> Unit)? = null
 ) {
-    var title by remember(point.id) { mutableStateOf(point.title) }
-    var note by remember(point.id) { mutableStateOf(point.note) }
+    var localTitle by rememberSaveable(point.id) { mutableStateOf(point.title) }
+    var localNote by rememberSaveable(point.id) { mutableStateOf(point.note) }
+    val title = draftTitle ?: localTitle
+    val note = draftNote ?: localNote
 
     val selectedTags = remember(tags, selectedTagIds) {
         tags.filter { selectedTagIds.contains(it.id) }
@@ -89,14 +98,16 @@ fun EditPointDialog(
     val lookDirection = remember(point) { point.toLookDirection() }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        // Dismissing discards the edits; a tap beside the dialog (e.g. to hide the keyboard) must not.
+        properties = DialogProperties(dismissOnClickOutside = false),
         confirmButton = {
-            TextButton(onClick = { onSave(sanitizePointTitle(title).ifBlank { point.title }, sanitizePointNote(note), currentPhotoPath) }) {
+            TextButton(onClick = { onSave(sanitizePointTitle(title).ifBlank { point.title }, sanitizePointNote(note), currentPhotoPath) }, enabled = !isSaving) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text(stringResource(R.string.action_cancel)) }
         },
         title = { Text(stringResource(R.string.dialog_title_edit_point)) },
         text = {
@@ -107,16 +118,24 @@ fun EditPointDialog(
             ) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = normalizePointTitleForEditing(it) },
+                    onValueChange = { newTitle ->
+                        val normalized = normalizePointTitleForEditing(newTitle)
+                        if (onDraftTitleChange != null) onDraftTitleChange(normalized) else localTitle = normalized
+                    },
                     label = { Text(stringResource(R.string.dialog_title_label)) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    readOnly = isSaving
                 )
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { note = normalizePointNoteForEditing(it) },
+                    onValueChange = { newNote ->
+                        val normalized = normalizePointNoteForEditing(newNote)
+                        if (onDraftNoteChange != null) onDraftNoteChange(normalized) else localNote = normalized
+                    },
                     label = { Text(stringResource(R.string.dialog_note_label)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = isSaving
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -134,20 +153,20 @@ fun EditPointDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (currentPhotoPath.isNullOrBlank()) {
-                        OutlinedButton(onClick = onTakePhoto) {
+                        OutlinedButton(onClick = onTakePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_take_photo))
                         }
                     } else {
-                        OutlinedButton(onClick = onRetakePhoto) {
+                        OutlinedButton(onClick = onRetakePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_retake_photo))
                         }
-                        OutlinedButton(onClick = onRemovePhoto) {
+                        OutlinedButton(onClick = onRemovePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_remove_photo))
                         }
-                        OutlinedButton(onClick = onViewPhoto) {
+                        OutlinedButton(onClick = onViewPhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_view_photo))
                         }
-                        OutlinedButton(onClick = onSharePhoto) {
+                        OutlinedButton(onClick = onSharePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_share_photo))
                         }
                     }
@@ -297,7 +316,7 @@ fun EditPointDialog(
                 if (!point.hasSensorData()) {
                     Text(stringResource(R.string.label_sensor_none))
                 }
-                TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
+                TextButton(onClick = onDelete, enabled = !isSaving) { Text(stringResource(R.string.action_delete)) }
             }
         }
     )
@@ -373,9 +392,12 @@ private fun formatLocationProvider(provider: String): String {
 
 private fun formatLocationFixAge(savedAtMs: Long, fixTimeMs: Long?): String? {
     val fixTime = fixTimeMs?.takeIf { it > 0L } ?: return null
-    val deltaMs = (savedAtMs - fixTime).coerceAtLeast(0L)
-    val seconds = deltaMs / 1000L
-    return when {
+    val deltaMs = savedAtMs - fixTime
+    val seconds = kotlin.math.abs(deltaMs) / 1000L
+    // A fix clearly later than the event may be from another place; show that instead of "0s".
+    val sign = if (deltaMs < -MAX_DRAFT_DRIFT_MS) "+" else ""
+    if (deltaMs < 0 && sign.isEmpty()) return "0s"
+    return sign + when {
         seconds < 60L -> "${seconds}s"
         seconds < 3600L -> "${seconds / 60L}m"
         seconds < 86400L -> "${seconds / 3600L}h"

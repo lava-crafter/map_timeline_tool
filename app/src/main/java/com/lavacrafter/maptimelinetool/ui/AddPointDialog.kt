@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.lavacrafter.maptimelinetool.R
 import com.lavacrafter.maptimelinetool.data.TagEntity
 import com.lavacrafter.maptimelinetool.text.normalizePointNoteForEditing
@@ -61,6 +63,7 @@ fun AddPointDialog(
     note: String,
     remainingSeconds: Int,
     isCountdownPaused: Boolean,
+    isSaving: Boolean = false,
     onTitleChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onUserTyping: () -> Unit,
@@ -85,14 +88,19 @@ fun AddPointDialog(
 
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        // Dismissing discards the text and photo; a tap beside the dialog (e.g. to hide the keyboard) must not.
+        properties = DialogProperties(dismissOnClickOutside = false),
         confirmButton = {
-            Button(onClick = { onConfirm(if (title.isBlank()) defaultTitle else title, note, createdAt, selectedTagIds) }) {
+            Button(
+                onClick = { onConfirm(if (title.isBlank()) defaultTitle else title, note, createdAt, selectedTagIds) },
+                enabled = !isSaving
+            ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text(stringResource(R.string.action_cancel)) }
         },
         title = {
             Text(
@@ -102,7 +110,7 @@ fun AddPointDialog(
             )
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = {
@@ -112,7 +120,8 @@ fun AddPointDialog(
                     label = { Text(stringResource(R.string.dialog_title_label)) },
                     placeholder = { Text(defaultTitle) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    readOnly = isSaving
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
@@ -122,7 +131,8 @@ fun AddPointDialog(
                         onUserTyping()
                     },
                     label = { Text(stringResource(R.string.dialog_note_label)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = isSaving
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -136,20 +146,20 @@ fun AddPointDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (hasPhoto) {
-                        OutlinedButton(onClick = onRetakePhoto) {
+                        OutlinedButton(onClick = onRetakePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_retake_photo))
                         }
-                        OutlinedButton(onClick = onRemovePhoto) {
+                        OutlinedButton(onClick = onRemovePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_remove_photo))
                         }
-                        OutlinedButton(onClick = onViewPhoto) {
+                        OutlinedButton(onClick = onViewPhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_view_photo))
                         }
-                        OutlinedButton(onClick = onSharePhoto) {
+                        OutlinedButton(onClick = onSharePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_share_photo))
                         }
                     } else {
-                        OutlinedButton(onClick = onTakePhoto) {
+                        OutlinedButton(onClick = onTakePhoto, enabled = !isSaving) {
                             Text(stringResource(R.string.action_take_photo))
                         }
                     }

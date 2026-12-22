@@ -27,6 +27,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 object CsvExporter {
+    /**
+     * The exact event time. time_utc must stay in whole seconds: importers up to 0.1.9 cannot parse fractions
+     * and silently use the time of the import instead.
+     */
+    const val TIMESTAMP_MS_COLUMN = "timestamp_ms"
+
     val headers: List<String> = listOf(
         "name",
         "description",
@@ -51,7 +57,8 @@ object CsvExporter {
         "photo_rel_path",
         "photo_mime",
         "photo_size_bytes",
-        "photo_sha256"
+        "photo_sha256",
+        TIMESTAMP_MS_COLUMN
     )
 
     fun buildCsv(points: List<Point>): String {
@@ -73,6 +80,8 @@ object CsvExporter {
         photoRelPathResolver: (Point) -> String? = { null }
     ) {
         OutputStreamWriter(outputStream, Charsets.UTF_8).use { writer ->
+            // A BOM makes Excel open the file as UTF-8 (otherwise CJK text is garbled); our importer skips it.
+            writer.write('\uFEFF'.code)
             writeCsv(points, writer, photoRelPathResolver)
         }
     }
@@ -92,18 +101,18 @@ object CsvExporter {
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
-        writeRow(writer, headers)
+        writeRow(writer, headers + CsvTextEncoding.column)
         points.forEach { p ->
             val time = sdf.format(Date(p.timestamp))
             val values = listOf(
-                p.title,
-                p.note,
+                CsvTextEncoding.encode(p.title),
+                CsvTextEncoding.encode(p.note),
                 p.latitude.toString(),
                 p.longitude.toString(),
                 time,
                 p.locationAccuracyMeters?.toString().orEmpty(),
                 p.locationFixTimeMs?.toString().orEmpty(),
-                p.locationProvider.orEmpty(),
+                CsvTextEncoding.encode(p.locationProvider.orEmpty()),
                 p.pressureHpa?.toString().orEmpty(),
                 p.ambientLightLux?.toString().orEmpty(),
                 p.accelerometerX?.toString().orEmpty(),
@@ -116,10 +125,12 @@ object CsvExporter {
                 p.magnetometerY?.toString().orEmpty(),
                 p.magnetometerZ?.toString().orEmpty(),
                 p.noiseDb?.toString().orEmpty(),
-                photoRelPathResolver(p).orEmpty(),
+                CsvTextEncoding.encode(photoRelPathResolver(p).orEmpty()),
                 "",
                 "",
-                ""
+                "",
+                p.timestamp.toString(),
+                CsvTextEncoding.version
             )
             writeRow(writer, values)
         }

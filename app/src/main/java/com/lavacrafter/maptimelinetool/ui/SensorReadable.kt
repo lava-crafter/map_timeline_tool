@@ -17,7 +17,9 @@ limitations under the License.
 package com.lavacrafter.maptimelinetool.ui
 
 import com.lavacrafter.maptimelinetool.data.PointEntity
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.sqrt
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -52,13 +54,15 @@ internal fun PointEntity.toReadableSensorSummary(): ReadableSensorSummary {
     val altitude = pressureHpa?.let(::pressureToAltitudeMeters)
     val lightLevel = ambientLightLux?.let(::toAmbientLightLevel)
     val noise = noiseDb?.let(::toNoiseLevel)
-    val azimuth = if (magnetometerX != null && magnetometerY != null) {
-        magnetometerToAzimuthDegrees(magnetometerX, magnetometerY)
+    // A heading needs both gravity and the magnetic field (tilt compensation); without either it is unknown.
+    val azimuth = if (accelerometerX != null && accelerometerY != null && accelerometerZ != null &&
+        magnetometerX != null && magnetometerY != null && magnetometerZ != null) {
+        deviceAzimuthDegrees(accelerometerX, accelerometerY, accelerometerZ, magnetometerX, magnetometerY, magnetometerZ)
     } else {
         null
     }
-    val pitch = if (accelerometerY != null && accelerometerZ != null) {
-        accelerometerToPitchDegrees(accelerometerY, accelerometerZ)
+    val pitch = if (accelerometerX != null && accelerometerY != null && accelerometerZ != null) {
+        accelerometerToPitchDegrees(accelerometerX, accelerometerY, accelerometerZ)
     } else {
         null
     }
@@ -104,17 +108,46 @@ internal fun toNoiseLevel(dbfs: Float): NoiseLevel =
         else -> NoiseLevel.EXTREMELY_NOISY
     }
 
-internal fun magnetometerToAzimuthDegrees(x: Float, y: Float): Float {
-    val deg = Math.toDegrees(atan2(y.toDouble(), x.toDouble())).toFloat()
-    return (deg + 360f) % 360f
+/**
+ * Clockwise heading from magnetic north, in degrees, of where the device points: the top edge when it lies
+ * roughly flat, the back camera when it is held upright. Uses the same rotation-matrix construction as
+ * SensorManager.getRotationMatrix (east = field x gravity, north = gravity x east) in the device's natural
+ * orientation. Returns null when the vectors are degenerate (free fall, or field parallel to gravity).
+ */
+internal fun deviceAzimuthDegrees(ax: Float, ay: Float, az: Float, mx: Float, my: Float, mz: Float): Float? {
+    val gx = ax.toDouble(); val gy = ay.toDouble(); val gz = az.toDouble()
+    val gNorm = sqrt(gx * gx + gy * gy + gz * gz)
+    var hx = my * gz - mz * gy
+    var hy = mz * gx - mx * gz
+    var hz = mx * gy - my * gx
+    val hNorm = sqrt(hx * hx + hy * hy + hz * hz)
+    if (gNorm < 0.1 || hNorm < 0.1 || !hNorm.isFinite()) return null
+    hx /= hNorm; hy /= hNorm; hz /= hNorm
+    val ux = gx / gNorm; val uy = gy / gNorm; val uz = gz / gNorm
+    val nx = uy * hz - uz * hy
+    val ny = uz * hx - ux * hz
+    val nz = ux * hy - uy * hx
+    // Flat devices point with their top edge (+Y), upright ones with the back camera (-Z). Judge that by the
+    // tilt of the screen: in upright landscape the top edge is horizontal too, but points sideways.
+    val topEast = hy; val topNorth = ny
+    val backEast = -hz; val backNorth = -nz
+    val useTop = isScreenFacingUpOrDown(uz)
+    val deg = if (useTop) Math.toDegrees(atan2(topEast, topNorth)) else Math.toDegrees(atan2(backEast, backNorth))
+    return ((deg.toFloat() % 360f) + 360f) % 360f
 }
 
-internal fun accelerometerToPitchDegrees(y: Float, z: Float): Float {
+/** [screenNormalUp] is the vertical part of the unit vector out of the screen; the limit is 45 degrees. */
+private fun isScreenFacingUpOrDown(screenNormalUp: Double): Boolean = abs(screenNormalUp) >= sqrt(0.5)
+
+internal fun accelerometerToPitchDegrees(x: Float, y: Float, z: Float): Float {
     // Android coordinate system: Y is up towards top of screen, Z is out of screen towards user.
     // When device is flat on table: z ~= 9.8, y ~= 0 (pitch = 0).
     // When device is vertical (portrait): y ~= 9.8, z ~= 0 (pitch = 90).
-    // pitch = atan2(y, z).
-    return Math.toDegrees(atan2(y.toDouble(), z.toDouble())).toFloat().coerceIn(-89f, 89f)
+    // When device is vertical (landscape): |x| ~= 9.8 takes the place of y.
+    val norm = sqrt((x * x + y * y + z * z).toDouble())
+    val landscape = norm > 0.0 && !isScreenFacingUpOrDown(z / norm) && abs(x) > abs(y)
+    val up = if (landscape) abs(x) else y
+    return Math.toDegrees(atan2(up.toDouble(), z.toDouble())).toFloat().coerceIn(-89f, 89f)
 }
 
 internal fun estimateViewDistanceMeters(pitchDegrees: Float): Double {

@@ -24,27 +24,35 @@ class LocationSaveResolver(
     private val locationProvider: LocationProvider,
     private val policy: LocationSavePolicy = LocationSavePolicy()
 ) {
+    /**
+     * Fallbacks may answer at once with a last-known place up to an hour old. By default they get 40% of
+     * [timeoutMs]; a caller that can wait passes a small [fallbackBudgetMs] to keep locating until then.
+     */
     suspend fun resolve(
         flow: LocationSaveFlow,
         timeoutMs: Long,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long? = null,
+        fallbackBudgetMs: Long? = null
     ): LocationSaveDecision {
         val deadline = LocationDeadline.after(timeoutMs)
 
         val preciseLocation = locationOrNull {
-            locationProvider.getPreciseLocation(deadline.preferredBudgetMs())
+            locationProvider.getPreciseLocation(
+                fallbackBudgetMs?.let { (deadline.remainingMs() - it).coerceAtLeast(1L) } ?: deadline.preferredBudgetMs()
+            )
         }
         if (preciseLocation != null) {
-            return policy.evaluate(preciseLocation, null, flow, nowMs)
+            val decision = policy.evaluate(preciseLocation, null, flow, nowMs ?: System.currentTimeMillis())
+            if (decision.canSave) return decision
         }
 
-        val fallbackBudgetMs = deadline.remainingMs()
-        val fallbackLocation = if (fallbackBudgetMs > 0L) {
-            locationOrNull { locationProvider.getBestEffortLocation(fallbackBudgetMs) }
+        val remainingMs = deadline.remainingMs()
+        val fallbackLocation = if (remainingMs > 0L) {
+            locationOrNull { locationProvider.getBestEffortLocation(remainingMs) }
         } else {
             null
         }
-        return policy.evaluate(null, fallbackLocation, flow, nowMs)
+        return policy.evaluate(null, fallbackLocation, flow, nowMs ?: System.currentTimeMillis())
     }
 
     private suspend fun locationOrNull(block: suspend () -> com.lavacrafter.maptimelinetool.domain.model.GeoPoint?): com.lavacrafter.maptimelinetool.domain.model.GeoPoint? {

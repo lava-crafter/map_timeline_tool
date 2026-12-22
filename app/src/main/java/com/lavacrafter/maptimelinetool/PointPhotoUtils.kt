@@ -25,9 +25,32 @@ import com.lavacrafter.maptimelinetool.ui.PhotoCompressFormat
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 private const val POINT_PHOTO_DIR_NAME = "point_photos"
+/** Longest side of a compressed photo. The setting's help text states this number. */
+internal const val MAX_COMPRESSED_PHOTO_SIDE = 2048
+
+/**
+ * The largest power of two that still decodes at least [MAX_COMPRESSED_PHOTO_SIDE], so the exact size is reached by
+ * scaling down and no photo loses more than it has to. The decoded side stays below twice that limit.
+ */
+internal fun photoDecodeSampleSize(width: Int, height: Int): Int {
+    require(width > 0 && height > 0) { "Invalid photo dimensions" }
+    val longSide = maxOf(width, height)
+    var sampleSize = 1
+    while (longSide / sampleSize / 2 >= MAX_COMPRESSED_PHOTO_SIDE) sampleSize *= 2
+    return sampleSize
+}
+
+/** Width and height with the long side capped at [MAX_COMPRESSED_PHOTO_SIDE]; smaller photos keep their size. */
+internal fun compressedPhotoSize(width: Int, height: Int): Pair<Int, Int> {
+    val longSide = maxOf(width, height)
+    if (longSide <= MAX_COMPRESSED_PHOTO_SIDE) return width to height
+    fun scaled(side: Int) = Math.round(side.toDouble() * MAX_COMPRESSED_PHOTO_SIDE / longSide).toInt().coerceAtLeast(1)
+    return scaled(width) to scaled(height)
+}
 
 data class PhotoPersistOptions(
     val losslessEnabled: Boolean,
@@ -119,35 +142,102 @@ suspend fun preparePhotoForPersist(
     context: Context,
     photoPath: String?,
     options: PhotoPersistOptions
-): String? = withContext(Dispatchers.IO) {
-    if (photoPath.isNullOrBlank() || options.losslessEnabled) return@withContext photoPath
-    val sourceFile = resolvePointPhotoFile(context, photoPath) ?: return@withContext photoPath
-    if (!sourceFile.exists() || !sourceFile.canRead()) return@withContext photoPath
-    val bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return@withContext photoPath
-    val orientation = runCatching {
-        ExifInterface(sourceFile.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-    val corrected = applyExifOrientation(bitmap, orientation)
-    val (format, extension) = when (options.compressFormat) {
-        PhotoCompressFormat.JPEG -> Bitmap.CompressFormat.JPEG to "jpg"
-        PhotoCompressFormat.PNG -> Bitmap.CompressFormat.PNG to "png"
-        PhotoCompressFormat.WEBP -> Bitmap.CompressFormat.WEBP to "webp"
-    }
-    val targetFile = createPointPhotoFile(context, extension)
-    val compressed = runCatching {
-        targetFile.outputStream().use { output ->
-            corrected.compress(format, options.compressQuality.coerceIn(1, 100), output)
+): PreparedPhoto {
+    var generatedPhotoPath: String? = null
+    try {
+        return withContext(Dispatchers.IO) {
+            if (photoPath.isNullOrBlank() || options.losslessEnabled) {
+                return@withContext PreparedPhoto(photoPath, generatedPath = null, sourcePath = null)
+            }
+            val sourceFile = resolvePointPhotoFile(context, photoPath)
+                ?: return@withContext PreparedPhoto(photoPath, generatedPath = null, sourcePath = null)
+            if (!sourceFile.exists() || !sourceFile.canRead()) {
+                return@withContext PreparedPhoto(photoPath, generatedPath = null, sourcePath = null)
+            }
+            // A camera app may leave an empty or unsupported file; keep it as-is rather than failing the whole save.
+            val keepOriginal = PreparedPhoto(photoPath, generatedPath = null, sourcePath = null)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext keepOriginal
+            val sampleSize = photoDecodeSampleSize(bounds.outWidth, bounds.outHeight)
+            val decoded = BitmapFactory.decodeFile(
+                sourceFile.absolutePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inScaled = false
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+            ) ?: return@withContext keepOriginal
+            var bitmap = decoded
+            var corrected: Bitmap? = null
+            try {
+                val (width, height) = compressedPhotoSize(decoded.width, decoded.height)
+                bitmap = Bitmap.createScaledBitmap(decoded, width, height, true)
+                if (bitmap !== decoded) decoded.recycle()
+                val orientation = runCatching {
+                    ExifInterface(sourceFile.absolutePath).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+                val outputBitmap = applyExifOrientation(bitmap, orientation)
+                corrected = outputBitmap
+                val (format, extension) = when (options.compressFormat) {
+                    PhotoCompressFormat.JPEG -> Bitmap.CompressFormat.JPEG to "jpg"
+                    PhotoCompressFormat.PNG -> Bitmap.CompressFormat.PNG to "png"
+                    PhotoCompressFormat.WEBP -> Bitmap.CompressFormat.WEBP to "webp"
+                }
+                val generatedFile = createPointPhotoFile(context, extension)
+                generatedPhotoPath = toStoredPhotoPath(generatedFile)
+                generatedFile.outputStream().use { output ->
+                    check(outputBitmap.compress(format, options.compressQuality.coerceIn(1, 100), output)) {
+                        "Unable to compress point photo"
+                    }
+                }
+                PreparedPhoto(
+                    storedPath = generatedPhotoPath,
+                    generatedPath = generatedPhotoPath,
+                    sourcePath = toStoredPhotoPath(sourceFile)
+                )
+            } finally {
+                corrected?.takeUnless { it.isRecycled }?.recycle()
+                if (corrected !== bitmap && !bitmap.isRecycled) bitmap.recycle()
+            }
         }
-    }.getOrDefault(false)
-    corrected.recycle()
-    if (!compressed) {
-        if (targetFile.exists()) targetFile.delete()
-        return@withContext photoPath
+    } catch (error: Throwable) {
+        // withContext can be cancelled even after its IO block finishes but before its result is delivered.
+        // Clean the generated output in both cases without deleting the original candidate.
+        generatedPhotoPath?.let { path ->
+            withContext(NonCancellable + Dispatchers.IO) {
+                resolvePointPhotoFile(context, path)?.delete()
+            }
+        }
+        throw error
     }
-    if (sourceFile != targetFile) {
-        sourceFile.delete()
+}
+
+data class PreparedPhoto(
+    val storedPath: String?,
+    val generatedPath: String?,
+    val sourcePath: String?
+) {
+    suspend fun commitCleanup(
+        context: Context,
+        isPhotoReferenced: suspend (String) -> Boolean
+    ) {
+        val generated = generatedPath ?: return
+        val source = sourcePath ?: return
+        if (generated == source || isPhotoReferenced(source)) return
+        withContext(Dispatchers.IO) {
+            resolvePointPhotoFile(context, source)?.takeIf { it.name != generated }?.delete()
+        }
     }
-    return@withContext toStoredPhotoPath(targetFile)
+
+    suspend fun rollback(context: Context) {
+        withContext(Dispatchers.IO) {
+            generatedPath?.let { resolvePointPhotoFile(context, it)?.delete() }
+        }
+    }
 }
 
 fun applyExifOrientation(

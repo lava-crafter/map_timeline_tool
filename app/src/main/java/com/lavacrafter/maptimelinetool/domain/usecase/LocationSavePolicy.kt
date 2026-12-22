@@ -42,7 +42,8 @@ data class LocationSaveDecision(
 class LocationSavePolicy(
     private val freshAgeMs: Long = 15_000L,
     private val recentLastKnownAgeMs: Long = 3_600_000L,
-    private val staleLastKnownAgeMs: Long = 24 * 60 * 60 * 1000L
+    private val staleLastKnownAgeMs: Long = 24 * 60 * 60 * 1000L,
+    private val autoSaveLastKnownAgeMs: Long = 5 * 60 * 1000L
 ) {
     fun evaluate(
         preciseLocation: GeoPoint?,
@@ -50,23 +51,36 @@ class LocationSavePolicy(
         flow: LocationSaveFlow,
         nowMs: Long = System.currentTimeMillis()
     ): LocationSaveDecision {
+        val precise = preciseLocation?.takeIf {
+            LocationFixValidity.ageMs(it.latitude, it.longitude, it.fixTimeMs, nowMs)?.let { age -> age <= freshAgeMs } == true &&
+                it.accuracyMeters?.let { accuracy -> accuracy.isFinite() && accuracy in 0f..100f } == true
+        }
         val quality = when {
-            preciseLocation != null -> LocationSaveQuality.PRECISE_FRESH
+            precise != null -> LocationSaveQuality.PRECISE_FRESH
             fallbackLocation == null -> LocationSaveQuality.UNAVAILABLE
             else -> classifyFallback(fallbackLocation, nowMs)
         }
-        val location = preciseLocation ?: fallbackLocation
+        val location = precise ?: fallbackLocation
+        val canSave = when (quality) {
+            LocationSaveQuality.PRECISE_FRESH -> true
+            LocationSaveQuality.FRESH_BUT_LOW_ACCURACY -> flow != LocationSaveFlow.QUICK_ADD
+            // Nobody confirms an auto-save, so it only takes a last-known fix from the past few minutes: an
+            // hour-old one may be from another place. The saved quality is reported and stored with the point.
+            LocationSaveQuality.LAST_KNOWN_RECENT -> flow == LocationSaveFlow.MANUAL_ADD ||
+                (flow == LocationSaveFlow.AUTO_SAVE && location?.fixTimeMs?.let { nowMs - it <= autoSaveLastKnownAgeMs } == true)
+            LocationSaveQuality.LAST_KNOWN_STALE, LocationSaveQuality.UNAVAILABLE -> false
+        }
         return LocationSaveDecision(
             quality = quality,
-            location = location.takeIf { quality != LocationSaveQuality.UNAVAILABLE },
-            canSave = quality != LocationSaveQuality.UNAVAILABLE,
+            location = location.takeIf { canSave },
+            canSave = canSave,
             requiresManualConfirmation = requiresManualConfirmation(quality, flow)
         )
     }
 
     private fun classifyFallback(location: GeoPoint, nowMs: Long): LocationSaveQuality {
-        val fixTimeMs = location.fixTimeMs ?: return LocationSaveQuality.LAST_KNOWN_STALE
-        val ageMs = (nowMs - fixTimeMs).coerceAtLeast(0L)
+        val ageMs = LocationFixValidity.ageMs(location.latitude, location.longitude, location.fixTimeMs, nowMs)
+            ?: return LocationSaveQuality.UNAVAILABLE
         return when {
             ageMs <= freshAgeMs -> LocationSaveQuality.FRESH_BUT_LOW_ACCURACY
             ageMs <= recentLastKnownAgeMs -> LocationSaveQuality.LAST_KNOWN_RECENT
@@ -83,6 +97,6 @@ class LocationSavePolicy(
             return false
         }
         return quality == LocationSaveQuality.FRESH_BUT_LOW_ACCURACY ||
-            quality == LocationSaveQuality.LAST_KNOWN_STALE
+            quality == LocationSaveQuality.LAST_KNOWN_RECENT
     }
 }

@@ -19,25 +19,15 @@ package com.lavacrafter.maptimelinetool.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import com.lavacrafter.maptimelinetool.appGraph
 
-class QuickAddReceiver : BroadcastReceiver() {
+/** The system drops notifications on reboot and app update; show the enabled one again without opening the app. */
+class QuickAddNotificationRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_QUICK_ADD) {
-            return
-        }
-
-        val pendingResult = goAsync()
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val appContext = context.applicationContext
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                appContext.performQuickAdd()
-            } finally {
-                pendingResult.finish()
-            }
-        }
+        appContext.syncQuickAddNotification(
+            appContext.appGraph().settingsManagementUseCase.getQuickAddNotificationEnabled()
+        )
     }
 }
