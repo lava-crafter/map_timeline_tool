@@ -115,13 +115,41 @@ class QuickAddResolverTest {
             locationProvider = provider,
             locationCache = QuickAddLocationCache(wallClockMs = { 100_000L }),
             addPoint = { _, _, _, onCoreSaved -> saved = true; onCoreSaved() },
-            wallClockMs = { 100_000L }
+            wallClockMs = { 100_000L },
+            monotonicNowMs = { provider.preciseCalls * 2_000L },
+            retryDelayMs = 1L
         ).savePoint(timeoutMs = 5_000L, clickTimeMs = 101_000L)
 
         assertEquals(QuickAddResult.FAILED_NO_FRESH_ACCURATE_LOCATION, result)
-        assertEquals(1, provider.preciseCalls)
+        assertEquals(3, provider.preciseCalls)
         assertEquals(0, provider.bestEffortCalls)
         assertEquals(false, saved)
+    }
+
+    @Test
+    fun savePoint_keepsAskingAfterARoughFirstFix() = runBlocking {
+        val fixes = mutableListOf(
+            GeoPoint(1.0, 2.0, accuracyMeters = 75f, fixTimeMs = 99_000L, provider = "network"),
+            null,
+            GeoPoint(3.0, 4.0, accuracyMeters = 6f, fixTimeMs = 99_500L, provider = "gps")
+        )
+        val provider = object : LocationProvider {
+            override fun getLastKnownLocation(): GeoPoint? = null
+            override suspend fun getPreciseLocation(timeoutMs: Long): GeoPoint? = fixes.removeAt(0)
+            override suspend fun getFreshLocation(timeoutMs: Long): GeoPoint? = null
+            override suspend fun getBestEffortLocation(timeoutMs: Long): GeoPoint? = null
+        }
+        val events = mutableListOf<String>()
+        val result = QuickAddResolver(
+            locationProvider = provider,
+            locationCache = QuickAddLocationCache(wallClockMs = { 100_000L }),
+            addPoint = { _, location, _, onCoreSaved -> events += "add ${location.latitude}"; onCoreSaved() },
+            wallClockMs = { 100_000L },
+            retryDelayMs = 1L
+        ).savePoint(5_000L, onLocated = { events += "located ${it.accuracyMeters}" }, onCoreSaved = { events += "saved" })
+
+        assertEquals(QuickAddResult.SAVED_FROM_FRESH_REQUEST, result)
+        assertEquals(listOf("located 6.0", "add 3.0", "saved"), events)
     }
 
     @Test
@@ -198,8 +226,9 @@ class QuickAddResolverTest {
             ),
             locationCache = QuickAddLocationCache(wallClockMs = { 100_000L }),
             addPoint = { _, _, _, _ -> saved = true },
-            wallClockMs = { 100_000L }
-        ).savePoint(5_000L)
+            wallClockMs = { 100_000L },
+            retryDelayMs = 1L
+        ).savePoint(20L)
 
         assertEquals(QuickAddResult.FAILED_NO_FRESH_ACCURATE_LOCATION, result)
         assertEquals(false, saved)

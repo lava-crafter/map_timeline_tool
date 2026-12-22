@@ -33,9 +33,7 @@ import com.lavacrafter.maptimelinetool.domain.usecase.PointWriteUseCase
 import com.lavacrafter.maptimelinetool.domain.usecase.PhotoCommitGuard
 import com.lavacrafter.maptimelinetool.domain.usecase.SettingsManagementUseCase
 import com.lavacrafter.maptimelinetool.domain.usecase.TagManagementUseCase
-import com.lavacrafter.maptimelinetool.notification.isQuickAddNotificationAvailable
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddLocationCache
-import com.lavacrafter.maptimelinetool.quickadd.QuickAddPassiveLocationUpdater
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddResolver
 import com.lavacrafter.maptimelinetool.text.sanitizeTagName
 import com.lavacrafter.maptimelinetool.ui.SettingsStore
@@ -82,10 +80,6 @@ class MapTimelineApp : Application() {
         config.osmdroidTileCache = File(basePath, "tiles")
         // The tile DB trims itself once, when it is first opened; apply the cap before any MapView exists.
         applyMapCachePolicy()
-        val quickAddEnabled = graph.settingsManagementUseCase.getQuickAddNotificationEnabled()
-        graph.quickAddPassiveLocationUpdater.refreshRegistration(
-            isQuickAddNotificationAvailable(quickAddEnabled)
-        )
     }
 }
 
@@ -129,10 +123,6 @@ class AppGraph(
         )
     }
 
-    val quickAddPassiveLocationUpdater: QuickAddPassiveLocationUpdater by lazy {
-        QuickAddPassiveLocationUpdater(app, quickAddLocationCache)
-    }
-
     val quickAddResolver: QuickAddResolver by lazy {
         QuickAddResolver(
             locationProvider = locationProvider,
@@ -145,8 +135,7 @@ class AppGraph(
                     location = location,
                     timestamp = timestamp,
                     tagIds = settingsManagementUseCase.getDefaultTagIds().toSet(),
-                    // Quick Add usually runs from a broadcast with no foreground UI, where Android 9+ delivers
-                    // silent microphone data; sampling would only spend the receiver's limited time budget.
+                    // Sampling takes over 3 s and would keep the Quick Add window open for that long.
                     allowNoise = false,
                     onCoreSaved = { onCoreSaved() }
                 )

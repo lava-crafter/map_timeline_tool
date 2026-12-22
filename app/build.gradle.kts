@@ -235,8 +235,8 @@ android {
         applicationId = "com.lavacrafter.maptimelinetool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 22
-        versionName = "0.1.9"
+        versionCode = 23
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -248,6 +248,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
+    }
+
+    bundle {
+        // The in-app language picker needs every language installed, not only the device's.
+        language { enableSplit = false }
     }
 
     packaging {
@@ -301,6 +306,21 @@ androidComponents {
     }
 }
 
+// Play rejects apps that request background location for a feature that works in the foreground. A library could
+// merge the permission in unnoticed, so check the final release manifest.
+val verifyReleasePermissions = tasks.register("verifyReleasePermissions") {
+    val manifests = layout.buildDirectory.dir("intermediates/merged_manifests/release")
+    dependsOn("processReleaseManifest")
+    inputs.dir(manifests)
+    doLast {
+        val files = manifests.get().asFile.walkTopDown().filter { it.name == "AndroidManifest.xml" }.toList()
+        check(files.isNotEmpty()) { "No merged release manifest found in ${manifests.get().asFile}" }
+        files.forEach { file ->
+            check("ACCESS_BACKGROUND_LOCATION" !in file.readText()) { "Background location is declared in $file" }
+        }
+    }
+}
+
 // Gradle must not configure release signing for debug/test, but must never emit an unsigned release.
 gradle.taskGraph.whenReady {
     if (!releaseSigningReady && allTasks.any { task ->
@@ -349,6 +369,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

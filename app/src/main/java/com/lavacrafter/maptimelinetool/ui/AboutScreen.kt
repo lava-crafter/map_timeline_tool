@@ -56,6 +56,7 @@ fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val repoUrl = stringResource(R.string.about_repo_url)
     val playUrl = stringResource(R.string.about_play_url)
+    val privacyUrl = stringResource(R.string.about_privacy_url)
 
     Scaffold(
         topBar = {
@@ -117,6 +118,18 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             Text(
                 text = playUrl,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
+            OutlinedButton(
+                onClick = { context.startActivityOrToast(Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.about_open_privacy_policy))
+            }
+            Text(
+                text = stringResource(R.string.about_privacy_summary),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )

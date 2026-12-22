@@ -24,7 +24,6 @@
     <string name="toast_export_success">%1$d pontos exportados</string>
     <string name="toast_backup_missing_photos">Backup criado; %1$d fotos ausentes foram ignoradas</string>
     <string name="toast_no_app_available">Nenhum app disponível para esta ação</string>
-    <string name="notification_result_channel_name">Resultados da Adição rápida</string>
     <string name="action_clear_cache">Limpar cache do mapa</string>
     <string name="action_back">Voltar</string>
     <string name="action_center">Centralizar</string>
@@ -54,7 +53,6 @@
     <string name="action_add_point_to_tag">Adicionar pontos</string>
     <string name="toast_no_points">Não há pontos para exportar</string>
     <string name="toast_location_failed">Não foi possível obter a localização. Verifique permissões/serviços de localização.</string>
-    <string name="toast_permission_denied">Permissão de localização negada</string>
     <string name="export_chooser_title">Exportar CSV</string>
     <string name="toast_export_failed">Falha na exportação</string>
     <string name="toast_cache_cleared">Cache do mapa limpo</string>
@@ -128,7 +126,7 @@
     <string name="settings_help_photo_compression">Escolha se as fotos mantêm a qualidade original ou são comprimidas por padrão. No modo comprimido, escolha o formato e a qualidade.</string>
     <string name="settings_cache_title">Cache do mapa</string>
     <string name="settings_cache_desc">Escolha uma fonte de mosaicos e uma política de cache para o mapa.</string>
-    <string name="settings_help_cache">Selecione a fonte de mosaicos e o quanto o app mantém os mosaicos. Limpar o cache remove os mosaicos que não fazem parte das áreas baixadas.</string>
+    <string name="settings_help_cache">Selecione a fonte de mosaicos e o quanto o app mantém os mosaicos. Limpar o cache remove todos os mosaicos salvos, inclusive as áreas baixadas anteriormente.</string>
     <string name="settings_download_title">Downloads</string>
     <string name="settings_download_desc">Escolha uma fonte de download e gerencie as áreas salvas.</string>
     <string name="settings_help_download">Selecione um servidor de mosaicos para downloads em massa, abra o baixador de mapa e limpe ou deduplicate as áreas salvas desta tela.</string>
@@ -261,4 +259,17 @@
     <string name="dialog_delete_point_message">\"%1$s\" será excluído permanentemente.</string>
     <string name="dialog_delete_point_with_photo_message">\"%1$s\" e a foto serão excluídos permanentemente.</string>
     <string name="dialog_delete_tag_message">A etiqueta \"%1$s\" será excluída e removida de todos os pontos. Os pontos serão mantidos.</string>
+    <string name="quick_add_locating">Buscando sua localização…</string>
+    <string name="quick_add_foreground_only">A localização só é usada enquanto esta janela está aberta. Sair dela cancela a adição rápida.</string>
+    <string name="quick_add_saving">Salvando…</string>
+    <string name="quick_add_saved_with_accuracy">Ponto salvo (precisão ±%1$.0f m)</string>
+    <string name="quick_add_cancelled">Adição rápida cancelada. O ponto não foi salvo.</string>
+    <string name="quick_add_open_app">Abrir o app</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_open_settings">Abrir configurações</string>
+    <string name="dialog_precise_location_title">Localização precisa necessária</string>
+    <string name="dialog_precise_location_message">Salvar um ponto e centralizar o mapa exigem sua localização precisa enquanto você usa o app. Nas configurações do app, abra Permissões > Localização, escolha permitir somente durante o uso e ative a localização precisa.</string>
+    <string name="about_open_privacy_policy">Política de privacidade</string>
+    <string name="about_privacy_summary">A localização só é usada enquanto o app ou a janela de adição rápida está aberta. Pontos, fotos e configurações ficam neste dispositivo, a menos que você os exporte ou compartilhe.</string>
 </resources>

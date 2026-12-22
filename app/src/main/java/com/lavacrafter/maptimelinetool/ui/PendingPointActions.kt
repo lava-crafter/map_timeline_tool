@@ -8,7 +8,7 @@ import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveDecision
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveQuality
 import java.util.UUID
 
-enum class LocationAction { NEW_POINT, MAP_CENTER, DOWNLOAD_CENTER, QUICK_ADD_ENABLE, QUICK_ADD_ENTRY, BROWSE }
+enum class LocationAction { NEW_POINT, MAP_CENTER, DOWNLOAD_CENTER, QUICK_ADD_ENABLE, BROWSE }
 data class LocationPermissionRequest(val action: LocationAction, val id: String = UUID.randomUUID().toString(),
     val eventTimeMs: Long = System.currentTimeMillis())
 

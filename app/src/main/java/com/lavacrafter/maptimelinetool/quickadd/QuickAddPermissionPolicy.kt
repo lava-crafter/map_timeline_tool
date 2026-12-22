@@ -16,58 +16,26 @@ limitations under the License.
 
 package com.lavacrafter.maptimelinetool.quickadd
 
-import android.os.Build
-
 internal enum class QuickAddEnableAction {
     ENABLE,
     REQUEST_NOTIFICATION_PERMISSION,
+    OPEN_SETTINGS_FOR_NOTIFICATIONS,
     REQUEST_FOREGROUND_LOCATION_PERMISSION,
-    OPEN_SETTINGS_FOR_PRECISE_LOCATION,
-    OPEN_SETTINGS_FOR_BACKGROUND_LOCATION
-}
-
-internal fun requiresBackgroundLocationForQuickAdd(sdkInt: Int): Boolean {
-    return sdkInt >= Build.VERSION_CODES.Q
-}
-
-internal fun hasRequiredLocationPermissionsForQuickAdd(
-    sdkInt: Int,
-    hasPreciseLocationPermission: Boolean,
-    hasBackgroundLocationPermission: Boolean
-): Boolean {
-    if (!hasPreciseLocationPermission) {
-        return false
-    }
-    return !requiresBackgroundLocationForQuickAdd(sdkInt) || hasBackgroundLocationPermission
-}
-
-internal fun isQuickAddExecutionAllowed(
-    enabled: Boolean,
-    sdkInt: Int,
-    hasPreciseLocationPermission: Boolean,
-    hasBackgroundLocationPermission: Boolean
-): Boolean {
-    return enabled && hasRequiredLocationPermissionsForQuickAdd(
-        sdkInt = sdkInt,
-        hasPreciseLocationPermission = hasPreciseLocationPermission,
-        hasBackgroundLocationPermission = hasBackgroundLocationPermission
-    )
+    OPEN_SETTINGS_FOR_PRECISE_LOCATION
 }
 
 internal fun resolveQuickAddEnableAction(
-    sdkInt: Int,
-    notificationsGranted: Boolean,
+    notificationPermissionGranted: Boolean,
+    notificationsEnabled: Boolean,
     preciseLocationGranted: Boolean,
-    coarseLocationGranted: Boolean,
-    backgroundLocationGranted: Boolean
+    coarseLocationGranted: Boolean
 ): QuickAddEnableAction {
     return when {
-        !notificationsGranted -> QuickAddEnableAction.REQUEST_NOTIFICATION_PERMISSION
+        !notificationPermissionGranted -> QuickAddEnableAction.REQUEST_NOTIFICATION_PERMISSION
+        // Granted, or not a runtime permission before Android 13, but blocked for the app in system settings.
+        !notificationsEnabled -> QuickAddEnableAction.OPEN_SETTINGS_FOR_NOTIFICATIONS
         !preciseLocationGranted && !coarseLocationGranted -> QuickAddEnableAction.REQUEST_FOREGROUND_LOCATION_PERMISSION
         !preciseLocationGranted -> QuickAddEnableAction.OPEN_SETTINGS_FOR_PRECISE_LOCATION
-        requiresBackgroundLocationForQuickAdd(sdkInt) && !backgroundLocationGranted -> {
-            QuickAddEnableAction.OPEN_SETTINGS_FOR_BACKGROUND_LOCATION
-        }
         else -> QuickAddEnableAction.ENABLE
     }
 }

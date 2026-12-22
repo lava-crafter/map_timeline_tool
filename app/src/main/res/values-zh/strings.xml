@@ -55,7 +55,6 @@
     <string name="action_add_point_to_tag">添加打点</string>
     <string name="toast_no_points">没有数据可导出</string>
     <string name="toast_location_failed">无法获取定位，请确认权限/定位服务</string>
-    <string name="toast_permission_denied">定位权限被拒绝</string>
     <string name="export_chooser_title">导出 CSV</string>
     <string name="toast_export_failed">导出失败</string>
     <string name="toast_cache_cleared">地图缓存已清除</string>
@@ -67,8 +66,6 @@
     <string name="toast_point_delete_failed">无法删除打点，请重试。</string>
     <string name="toast_tag_save_failed">无法保存标签，请重试。</string>
     <string name="toast_tag_delete_failed">无法删除标签，请重试。</string>
-    <string name="toast_quick_add_saved_from_cache">快速打点已使用近期且准确的缓存定位保存</string>
-    <string name="toast_quick_add_saved_from_fresh">快速打点已使用新的精确定位保存</string>
     <string name="toast_quick_add_failed_no_fresh_accurate_location">快速打点未能获取新的准确定位，未保存点位。</string>
     <string name="toast_quick_add_save_failed">快速打点未能保存点位，请重试。</string>
     <string name="dialog_location_confirmation_title">用备用定位保存？</string>
@@ -81,7 +78,6 @@
     <string name="toast_location_unavailable_save_failed">没有可用的近期定位，请重新获取后再试。点位未保存。</string>
     <string name="toast_auto_save_location_failed">自动保存时没有找到当前位置，点位未保存。请移到开阔处，再点“保存”。</string>
     <string name="toast_quick_add_precise_permission_required">快速打点需要精确定位权限；只有近似定位时不会保存点位。</string>
-    <string name="toast_quick_add_background_permission_required">Android 10 及以上要让快速打点在后台持续预热严格缓存，还需要后台定位权限。请先到系统设置中开启“始终允许”，再启用快速打点。</string>
     <string name="toast_noise_permission_denied">麦克风权限被拒绝，噪音采集保持关闭。</string>
     <string name="toast_location_loading">定位加载中</string>
     <string name="label_utc_time">%1$s UTC</string>
@@ -225,10 +221,9 @@
     <string name="open_source_kotlin">Kotlin（Apache-2.0）</string>
     <string name="open_source_osm">OpenStreetMap 数据（ODbL，需署名）</string>
     <string name="notification_channel_name">快速打点</string>
-    <string name="notification_result_channel_name">快速打点结果</string>
-    <string name="notification_channel_desc">通过通知栏进行严格快速打点</string>
+    <string name="notification_channel_desc">用于打开快速打点窗口的常驻通知</string>
     <string name="notification_title">快速打点</string>
-    <string name="notification_text">点击可用近期准确定位或一次新的精确定位来保存打点</string>
+    <string name="notification_text">点按即可在当前位置保存一个点位</string>
     <string name="exit_title">退出</string>
     <string name="exit_message">关闭地图时间线工具？</string>
     <string name="exit_button">退出</string>
@@ -303,10 +298,10 @@
     <string name="settings_theme_dark_mode">深色模式</string>
     <string name="settings_map_operations_title">地图操作</string>
     <string name="settings_map_operations_desc">与定位相关的打点超时、缩放控件和标记大小。</string>
-    <string name="settings_help_map_operations">手动新增、自动保存和地图居中都依赖定位权限。手动新增与自动保存在必要时仍可能回退到近似定位或最近一次已知定位；但快速打点更严格，只会使用近期且准确的快速打点缓存，或一次新的精确定位，否则直接失败且不保存。本页用于设置打点超时、缩放按钮和标记大小。</string>
+    <string name="settings_help_map_operations">手动新增、自动保存和地图居中都需要精确定位权限。位置在你点按“新增”时获取。拿不到精确定位时，手动新增会先询问是否使用近似或最近的位置；自动保存会使用几分钟内的位置并明确提示。快速打点只保存当前的精确位置。本页用于设置打点超时、缩放按钮和标记大小。</string>
     <string name="settings_cache_title">地图缓存</string>
     <string name="settings_cache_desc">选择地图瓦片源和缓存策略。</string>
-    <string name="settings_help_cache">选择在线瓦片源以及应用的缓存策略。清除缓存会移除不属于已下载区域的瓦片。EOX Sentinel-2 Cloudless 仅限非商业使用。</string>
+    <string name="settings_help_cache">选择在线瓦片源以及应用的缓存策略。清除缓存会移除所有已保存的瓦片，包括以前下载的区域。EOX Sentinel-2 Cloudless 仅限非商业使用。</string>
     <string name="settings_download_title">下载</string>
     <string name="settings_download_desc">选择下载源并管理离线地图区域。</string>
     <string name="settings_help_download">可在此选择批量下载的瓦片服务器、打开区域下载器，并管理已保存区域。大范围或高缩放级别的下载会很快占用大量时间和存储空间，建议先小范围尝试。已下载瓦片可用于离线地图。EOX Sentinel-2 Cloudless 仅限非商业使用。</string>
@@ -315,11 +310,10 @@
     <string name="settings_help_backup_restore">更换设备或做完整备份前，优先使用 ZIP。\n\n• CSV：适合表格查看或简单交换的点位表。\n• GeoJSON / KML / KMZ：适合地图或 GIS 工具的导出格式。\n• ZIP：推荐的完整备份 / 迁移包；可包含点位以及相关标签、照片、传感器字段和设置。\n• 导入：CSV 只添加点位，ZIP 可以恢复更完整的备份内容。</string>
     <string name="settings_notifications_title">通知</string>
     <string name="settings_notifications_desc">可选的常驻“快速打点”通知。</string>
-    <string name="settings_help_notifications">“快速打点”是一个可选的常驻通知，用于一键记录点位。它只有在已有近期且准确的缓存定位，或能拿到一次新的精确定位时才会保存；否则会明确提示失败且不会创建点位。启用后，应用可能会在不持续追踪的前提下，顺带利用系统产生的定位更新来预热一个短时有效的快速打点缓存。Android 13 及以上在启用通知时还需要通知权限。若希望应用退到后台后仍能继续预热这个严格缓存，还需要精确定位权限，以及 Android 10 及以上的后台定位（“始终允许”）。</string>
-    <string name="settings_quick_add_notification_desc">显示可选的常驻通知；快速打点只会使用近期且准确的缓存定位，或一次新的精确定位。后台预热缓存还需要精确定位，以及 Android 10 及以上的后台定位。</string>
+    <string name="settings_help_notifications">“快速打点”是一个可选的常驻通知，用于一键记录点位。点按后会打开一个小窗口，获取位置、保存点位，然后自动关闭。只有拿到当前的精确位置才会保存，否则会明确提示且不会创建点位。只在该窗口打开时使用位置，不会在后台使用。Android 13 及以上还需要通知权限。</string>
+    <string name="settings_quick_add_notification_desc">显示一个常驻通知。点按后会打开小窗口，在当前精确位置保存点位。不会在后台使用位置。</string>
     <string name="settings_quick_add_notification_permission_hint">如果你拒绝过通知权限，请先到系统设置里重新开启通知，再在这里启用快速打点。</string>
-    <string name="settings_quick_add_notification_precise_location_hint">只有允许精确定位时，快速打点才能维持当前严格语义。仅授予近似定位时，既无法预热也无法保存严格快速打点位置。</string>
-    <string name="settings_quick_add_notification_background_location_hint">Android 10 及以上若没有后台定位（“始终允许”），快速打点就无法在后台继续预热严格缓存，因此会保持关闭。</string>
+    <string name="settings_quick_add_notification_precise_location_hint">只有允许在使用应用时获取精确位置，快速打点才能开启。</string>
     <string name="settings_language_english_native">English</string>
     <string name="settings_language_chinese_simplified_native">简体中文</string>
     <string name="settings_language_legacy_value">%1$s（旧设置 / 暂未完整支持）</string>
@@ -353,4 +347,17 @@
     <string name="map_download_cancel_abandon">放弃并删除</string>
     <string name="map_download_cancel_keep">停止并保留</string>
     <string name="map_download_cancel_resume">继续下载</string>
+    <string name="quick_add_locating">正在获取位置…</string>
+    <string name="quick_add_foreground_only">只在此窗口打开时使用位置，离开窗口即取消本次打点。</string>
+    <string name="quick_add_saving">正在保存…</string>
+    <string name="quick_add_saved_with_accuracy">已保存点位（精度 ±%1$.0f 米）</string>
+    <string name="quick_add_cancelled">已取消快速打点，点位未保存。</string>
+    <string name="quick_add_open_app">打开应用</string>
+    <string name="action_retry">重试</string>
+    <string name="action_close">关闭</string>
+    <string name="action_open_settings">打开设置</string>
+    <string name="dialog_precise_location_title">需要精确位置</string>
+    <string name="dialog_precise_location_message">保存点位和地图居中需要在使用应用时获取你的精确位置。请在应用设置中打开“权限 > 位置信息”，选择“仅在使用该应用时允许”，并开启“使用确切位置”。</string>
+    <string name="about_open_privacy_policy">隐私政策</string>
+    <string name="about_privacy_summary">仅在应用或快速打点窗口打开时使用位置。点位、照片和设置保存在本设备上，除非你主动导出或分享。</string>
 </resources>

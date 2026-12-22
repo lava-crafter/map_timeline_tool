@@ -1,43 +1,39 @@
-Privacy Policy for Map Timeline Tool
+# Privacy Policy for Map Timeline Tool
 
-Map Timeline Tool may access the following user data on your device:
+Effective date: December 22, 2026
 
-- Precise location and approximate location, when you use map, point, and location-related features.
-- Photos, when you attach photos to points or include photos in an export or backup.
-- Microphone audio, when you enable noise level measurement for a point.
+Map Timeline Tool is an offline-first app for logging points on a map. It has no account, no ads and no analytics, and its developer operates no server that receives your data.
 
-How we use this data
+## Data the app accesses
 
-- Location data is used to display maps, record points, and support location-related features.
-- Photos are used only to associate images with your saved points and to include them in manual exports, or Android device transfer when you enable that system feature. Android cloud backup does not include photos.
-- Microphone audio is used only to measure environmental noise levels in decibels when you save a point with noise detection enabled.
+- **Precise and approximate location**, only while the app or its Quick Add window is open on your screen. It is used to show your position and heading on the map, to center the map and to record the points you add. The app does not access location in the background and does not request background location permission. The optional Quick Add notification does not use location until you tap it; the tap opens a window that finds your location, saves one point and closes. Leaving that window stops location use.
+- **Photos** you take for a point.
+- **Microphone**, only if you turn on noise measurement and only for about 3 seconds after you save a point in the app. The sound level is calculated on the device; no audio is recorded to a file, stored or sent.
+- **Motion, pressure and light sensors**, only for the sensor types you turn on.
 
-Data handling
+## Where the data is stored
 
-- The app processes location, photos, and audio locally on your device.
-- We do not sell user data.
-- We do not upload this data to our own servers.
-- If you enable Android system backup or device transfer, Android may copy the app database and portable settings to the system backup destination, and additionally point photos during device-to-device transfer on Android 9 and later. Device-specific state (offline map areas, Quick Add enablement, location cache) is not backed up or transferred. This system-managed transfer is separate from the app's manual ZIP export and sharing features.
-- When you choose to export or share a backup, the exported file may contain point data, location data, tags, and photos, and it is shared only to the destination you select.
-- Microphone audio is not recorded as a voice file, saved as an audio file, or retained after the noise calculation is complete.
+Points, tags, notes, photos, sensor values and settings are stored in the app's private storage on your device. The developer cannot access them and does not sell them.
 
-Third-party services
+Data leaves the device only in these cases:
 
-- The app may request map tiles from third-party map providers in order to display maps.
-- These providers may receive network requests associated with map viewing, such as tile requests from your device.
+- **Map tiles.** To show a map, the app requests tiles for the area you are viewing from OpenStreetMap (openstreetmap.org) or, for the satellite layer, EOX IT Services (tiles.maps.eox.at). As with any web request, they receive your IP address, the app's name and which tiles were requested, which shows the area you are viewing. See the [OpenStreetMap Foundation privacy policy](https://osmfoundation.org/wiki/Privacy_Policy) and [EOX](https://eox.at/).
+- **Google Play services.** If it is available, the app gets location from Google Play services on your device, which is subject to the [Google Privacy Policy](https://policies.google.com/privacy).
+- **Exports and sharing you start.** An exported or shared file goes only to the place or app you choose. It can contain points, locations, notes, tags, sensor values and photos.
+- **Android backup or device transfer, if you enable it on your device.** Android may copy the app's database and settings to your backup destination. Photos are included only in a device-to-device transfer on Android 9 and later. Quick Add state, offline map records and the location cache are not included.
 
-Security
+## Retention and deletion
 
-- User data is stored locally in the app sandbox and protected by Android's app sandbox, subject to any Android system backup or device-transfer setting you enable.
-- Manual exported files are shared only through the export or sharing action you initiate.
+Data stays on your device until you delete it. You can delete single points and tags in the app. Clearing the app's data in Android settings, or uninstalling the app, deletes everything it stored on the device. Files you exported and Android backups are kept where you put them until you delete them there.
 
-Data deletion
+## Security
 
-- You can delete saved points, photos, tags, and settings from within the app.
-- If you remove the app, locally stored app data is removed from the device according to Android system behavior.
+App data is kept in Android's private app storage, and map tiles are requested over HTTPS.
 
-Contact
+## Children
 
-- If you have questions about this privacy policy, contact the app developer.
+The app is not directed at children.
 
-By using the application, you agree to this data usage policy.
+## Changes and contact
+
+Changes to this policy are published on this page. For questions, open an issue at https://github.com/muchenjiang/map_timeline_tool/issues or use the developer contact on the app's Google Play page.

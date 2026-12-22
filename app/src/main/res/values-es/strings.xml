@@ -24,7 +24,6 @@
     <string name="toast_export_success">Se exportaron %1$d puntos</string>
     <string name="toast_backup_missing_photos">Copia creada; se omitieron %1$d fotos que faltaban</string>
     <string name="toast_no_app_available">No hay ninguna app disponible para esta acción</string>
-    <string name="notification_result_channel_name">Resultados de Añadir rápido</string>
     <string name="action_clear_cache">Borrar caché del mapa</string>
     <string name="action_back">Atrás</string>
     <string name="action_center">Centrar</string>
@@ -54,7 +53,6 @@
     <string name="action_add_point_to_tag">Añadir puntos</string>
     <string name="toast_no_points">No hay puntos para exportar</string>
     <string name="toast_location_failed">No se pudo obtener la ubicación. Revisa los permisos/servicios de ubicación.</string>
-    <string name="toast_permission_denied">Permiso de ubicación denegado</string>
     <string name="export_chooser_title">Exportar CSV</string>
     <string name="toast_export_failed">Error al exportar</string>
     <string name="toast_cache_cleared">Caché del mapa borrada</string>
@@ -128,7 +126,7 @@
     <string name="settings_help_photo_compression">Elige si las fotos conservan su calidad original o se comprimen de forma predeterminada. En modo comprimido, elige el formato y la calidad.</string>
     <string name="settings_cache_title">Caché del mapa</string>
     <string name="settings_cache_desc">Elige una fuente de mosaicos y una política de caché para el mapa.</string>
-    <string name="settings_help_cache">Selecciona la fuente de mosaicos de origen y con qué agresividad la app conserva los mosaicos. Borrar la caché elimina los mosaicos que no formen parte de las áreas descargadas.</string>
+    <string name="settings_help_cache">Selecciona la fuente de mosaicos de origen y con qué agresividad la app conserva los mosaicos. Borrar la caché elimina todos los mosaicos guardados, incluidas las zonas descargadas anteriormente.</string>
     <string name="settings_download_title">Descargas</string>
     <string name="settings_download_desc">Elige una fuente de descarga y administra las áreas guardadas.</string>
     <string name="settings_help_download">Selecciona un servidor de mosaicos para descargas masivas, abre el descargador del mapa y limpia o deduplica las áreas guardadas desde esta pantalla.</string>
@@ -261,4 +259,17 @@
     <string name="dialog_delete_point_message">\"%1$s\" se eliminará de forma permanente.</string>
     <string name="dialog_delete_point_with_photo_message">\"%1$s\" y su foto se eliminarán de forma permanente.</string>
     <string name="dialog_delete_tag_message">La etiqueta \"%1$s\" se eliminará y se quitará de todos los puntos. Los puntos se conservan.</string>
+    <string name="quick_add_locating">Buscando tu ubicación…</string>
+    <string name="quick_add_foreground_only">La ubicación solo se usa mientras esta ventana está abierta. Si sales, se cancela el registro rápido.</string>
+    <string name="quick_add_saving">Guardando…</string>
+    <string name="quick_add_saved_with_accuracy">Punto guardado (precisión ±%1$.0f m)</string>
+    <string name="quick_add_cancelled">Registro rápido cancelado. El punto no se guardó.</string>
+    <string name="quick_add_open_app">Abrir la app</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_open_settings">Abrir ajustes</string>
+    <string name="dialog_precise_location_title">Se necesita la ubicación exacta</string>
+    <string name="dialog_precise_location_message">Guardar un punto y centrar el mapa requieren tu ubicación exacta mientras usas la app. En los ajustes de la app, abre Permisos > Ubicación, elige permitir solo mientras se usa la app y activa la ubicación exacta.</string>
+    <string name="about_open_privacy_policy">Política de privacidad</string>
+    <string name="about_privacy_summary">La ubicación solo se usa mientras la app o la ventana de registro rápido están abiertas. Los puntos, las fotos y los ajustes permanecen en este dispositivo salvo que los exportes o compartas.</string>
 </resources>

@@ -115,10 +115,9 @@ import com.lavacrafter.maptimelinetool.ui.ZoomButtonBehavior
 import com.lavacrafter.maptimelinetool.ui.resolveMapTileAccessPolicy
 import com.lavacrafter.maptimelinetool.ui.applyLanguagePreference
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveQuality
-import com.lavacrafter.maptimelinetool.notification.ACTION_QUICK_ADD
+import com.lavacrafter.maptimelinetool.notification.hasPreciseLocationPermission
 import com.lavacrafter.maptimelinetool.notification.syncQuickAddNotification
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddEnableAction
-import com.lavacrafter.maptimelinetool.quickadd.resolveQuickAddEnableAction
 import com.lavacrafter.maptimelinetool.ui.theme.MapTimelineToolTheme
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -192,7 +191,6 @@ class MainActivity : AppCompatActivity() {
                 var settingsPermissionRequestId by rememberSaveable { mutableStateOf<String?>(null) }
                 var centerTarget by rememberSaveable { mutableStateOf<String?>(null) }
                 val centerResult by viewModel.centerResult.collectAsState()
-                val quickEntryRequest by viewModel.quickEntryRequest.collectAsState()
                 var remainingSeconds by rememberSaveable { mutableStateOf(settingsState.timeoutSeconds) }
                 var isCountdownPaused by rememberSaveable { mutableStateOf(false) }
                 var lastTypingTime by remember { mutableStateOf<Long?>(null) }
@@ -220,6 +218,7 @@ class MainActivity : AppCompatActivity() {
                 var editingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
                 var selectedTagId by rememberSaveable { mutableStateOf<Long?>(null) }
                 var confirmDeletePointId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var showPreciseLocationHelp by rememberSaveable { mutableStateOf(false) }
                 var confirmDeleteTagId by rememberSaveable { mutableStateOf<Long?>(null) }
                 val editingTag = editingTagId?.let { id -> tagsState.firstOrNull { it.id == id } }
                 val selectedTag = selectedTagId?.let { id -> tagsState.firstOrNull { it.id == id } }
@@ -536,10 +535,13 @@ class MainActivity : AppCompatActivity() {
                     val id = settingsPermissionRequestId
                     settingsPermissionRequestId = null
                     pendingLocationRequest = null
-                    if (request != null && request.id == id && request.action == LocationAction.QUICK_ADD_ENABLE &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)) {
-                        onQuickAddEnableRequest()
+                    if (request != null && request.id == id && request.action == LocationAction.QUICK_ADD_ENABLE) {
+                        // Continue only if the user fixed what they were sent to fix; never reopen settings in a loop.
+                        when (resolveQuickAddEnableAction(context)) {
+                            QuickAddEnableAction.OPEN_SETTINGS_FOR_NOTIFICATIONS,
+                            QuickAddEnableAction.OPEN_SETTINGS_FOR_PRECISE_LOCATION -> Unit
+                            else -> onQuickAddEnableRequest()
+                        }
                     }
                 }
                 val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -573,8 +575,9 @@ class MainActivity : AppCompatActivity() {
                 val locationPermissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
                 ) { grants ->
-                    val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                        grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+                    // Android 12+ lets the user grant "approximate" only. Such a fix can be kilometres off, so
+                    // neither saving a point nor centering works with it.
+                    val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
                     val request = pendingLocationRequest
                     val id = foregroundPermissionRequestId
                     foregroundPermissionRequestId = null
@@ -583,12 +586,12 @@ class MainActivity : AppCompatActivity() {
                     if (matched != null) {
                         dispatchLocationRequest(matched)
                     } else if (!granted) {
-                        Toast.makeText(context, context.getString(R.string.toast_permission_denied), Toast.LENGTH_SHORT).show()
+                        showPreciseLocationHelp = true
                     }
                 }
 
                 // Re-sync on every resume too: Android 14+ lets users swipe the ongoing notification away, and
-                // background-location / notification permissions are usually granted in system settings.
+                // location / notification permissions are usually granted in system settings.
                 val lifecycleOwner = LocalLifecycleOwner.current
                 LaunchedEffect(settingsState.quickAddNotificationEnabled, lifecycleOwner) {
                     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -637,34 +640,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 fun photoOptions() = PhotoPersistOptions(settingsState.photoLosslessEnabled,
                     settingsState.photoCompressFormat, settingsState.photoCompressQuality)
-                fun hasLocationPermission(): Boolean {
-                    return ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.ACCESS_FINE_LOCATION
-                    ) == PackageManager.PERMISSION_GRANTED ||
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        ) == PackageManager.PERMISSION_GRANTED
-                }
-
-                fun hasPreciseLocationPermission(): Boolean {
-                    return ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.ACCESS_FINE_LOCATION
-                    ) == PackageManager.PERMISSION_GRANTED
-                }
-
-                fun hasBackgroundLocationPermission(): Boolean {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                        return true
-                    }
-                    return ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.ACCESS_BACKGROUND_LOCATION
-                    ) == PackageManager.PERMISSION_GRANTED
-                }
-
                 fun openAppSettings() {
                     appSettingsPermissionLauncher.launchOrElse(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -695,17 +670,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                     if (pendingLocationRequest == null) pendingLocationRequest = LocationPermissionRequest(LocationAction.QUICK_ADD_ENABLE)
                     when (
-                        resolveQuickAddEnableAction(
-                            sdkInt = Build.VERSION.SDK_INT,
-                            notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED,
-                            preciseLocationGranted = hasPreciseLocationPermission(),
-                            coarseLocationGranted = hasLocationPermission(),
-                            backgroundLocationGranted = hasBackgroundLocationPermission()
-                        )
+                        resolveQuickAddEnableAction(context)
                     ) {
                         QuickAddEnableAction.ENABLE -> {
                             pendingLocationRequest = null
@@ -732,12 +697,12 @@ class MainActivity : AppCompatActivity() {
                             settingsPermissionRequestId = pendingLocationRequest?.id
                             openAppSettings()
                         }
-                        QuickAddEnableAction.OPEN_SETTINGS_FOR_BACKGROUND_LOCATION -> {
+                        QuickAddEnableAction.OPEN_SETTINGS_FOR_NOTIFICATIONS -> {
                             settingsViewModel.setQuickAddNotificationEnabled(false)
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.toast_quick_add_background_permission_required),
-                                Toast.LENGTH_SHORT
+                                context.getString(R.string.toast_quick_add_notification_permission_required),
+                                Toast.LENGTH_LONG
                             ).show()
                             settingsPermissionRequestId = pendingLocationRequest?.id
                             openAppSettings()
@@ -805,13 +770,12 @@ class MainActivity : AppCompatActivity() {
                             viewModel.requestCenterLocation(request.id)
                         }
                         LocationAction.QUICK_ADD_ENABLE -> onQuickAddEnableRequest()
-                        LocationAction.QUICK_ADD_ENTRY -> viewModel.performQuickAdd(request.eventTimeMs)
                         LocationAction.BROWSE -> Unit
                     }
                 }
                 fun runWithLocationPermission(request: LocationPermissionRequest) {
                     if (pendingLocationRequest != null) return
-                    if (hasLocationPermission()) {
+                    if (context.hasPreciseLocationPermission()) {
                         dispatchLocationRequest(request)
                     } else {
                         pendingLocationRequest = request
@@ -822,14 +786,6 @@ class MainActivity : AppCompatActivity() {
 
                 // No location prompt on launch: browsing works without permission, and Add / center / Quick Add
                 // request it when the user asks for them (a launch prompt re-fired on every recreation after denial).
-
-                LaunchedEffect(quickEntryRequest, pendingLocationRequest) {
-                    val request = quickEntryRequest
-                    if (request != null && pendingLocationRequest == null) {
-                        runWithLocationPermission(request)
-                        viewModel.consumeQuickAddEntry(request.id)
-                    }
-                }
 
                 val clearUnsavedEditingPhoto = {
                     val basePhotoPath = editingPoint?.photoPath
@@ -1677,6 +1633,25 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
+                if (showPreciseLocationHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showPreciseLocationHelp = false },
+                        title = { Text(stringResource(R.string.dialog_precise_location_title)) },
+                        text = { Text(stringResource(R.string.dialog_precise_location_message)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showPreciseLocationHelp = false
+                                openAppSettings()
+                            }) { Text(stringResource(R.string.action_open_settings)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showPreciseLocationHelp = false }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        }
+                    )
+                }
+
                 if (showPinLimitDialog) {
                     AlertDialog(
                         onDismissRequest = { showPinLimitDialog = false },
@@ -1709,25 +1684,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        // A recreated Activity (process death, history launch) gets its original Intent again; only a fresh
-        // launch may start a Quick Add, so one tap cannot record twice.
-        val launchedFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !launchedFromHistory) handleQuickAddIntent(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleQuickAddIntent(intent)
-    }
-
-    private fun handleQuickAddIntent(intent: Intent?) {
-        if (intent?.action != ACTION_QUICK_ADD) {
-            return
-        }
-        viewModel.queueQuickAddEntry()
-        intent.action = null
-        setIntent(intent)
     }
 
     private fun restartApp() {
@@ -1743,7 +1699,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private fun vibrateOnce(context: Context) {
+internal fun vibrateOnce(context: Context) {
     val vibrator = context.getSystemService(Vibrator::class.java) ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))

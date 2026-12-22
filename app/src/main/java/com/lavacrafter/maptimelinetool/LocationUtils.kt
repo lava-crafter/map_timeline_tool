@@ -21,19 +21,20 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
 import com.lavacrafter.maptimelinetool.quickadd.toQuickAddLocation
 import com.lavacrafter.maptimelinetool.quickadd.isMockCompat
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationFixValidity
 import com.lavacrafter.maptimelinetool.ui.HeadingLocationOverlay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 object LocationUtils {
     private const val MAX_POINT_ACCURACY_METERS = 100f
@@ -130,15 +131,16 @@ object LocationUtils {
         if (!hasLocationPermission(context)) return null
         val fresh = withTimeoutOrNull(timeoutMs.coerceAtLeast(1L)) {
             try {
-                getCurrentLocationOnce(context)
+                awaitLocation(context) {
+                    isLocationAcceptable(it, System.currentTimeMillis(), maxAgeMs, maxAccuracyMeters, requireAccuracy)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             }
-        } ?: return null
-
-        return fresh.takeIf {
-            isLocationAcceptable(it, System.currentTimeMillis(), maxAgeMs, maxAccuracyMeters, requireAccuracy)
-        }?.also { cacheLocation(context, it) }
+        }
+        return fresh?.also { cacheLocation(context, it) }
     }
 
     suspend fun getPreciseLocation(
@@ -171,61 +173,73 @@ object LocationUtils {
             )
     }
 
-    private suspend fun getCurrentLocationOnce(context: Context): Location = suspendCancellableCoroutine { cont ->
-        if (!hasLocationPermission(context)) {
-            cont.resumeWithException(SecurityException("Location permission is unavailable"))
-            return@suspendCancellableCoroutine
-        }
-        val lm = context.getSystemService(LocationManager::class.java) ?: run {
-            cont.resumeWithException(IllegalStateException("No location manager"))
-            return@suspendCancellableCoroutine
-        }
-        val providers = lm.getProviders(true)
-        val provider = pickSingleUpdateProvider(providers)
-            ?: run {
+    /**
+     * Waits for the first fix that [isAcceptable]. LocationManager.getCurrentLocation is not enough: it answers at
+     * once with a last location up to 30 s old, which callers reject, without ever starting the GPS.
+     */
+    private suspend fun awaitLocation(context: Context, isAcceptable: (Location) -> Boolean): Location =
+        suspendCancellableCoroutine { cont ->
+            if (!hasLocationPermission(context)) {
+                cont.resumeWithException(SecurityException("Location permission is unavailable"))
+                return@suspendCancellableCoroutine
+            }
+            val lm = context.getSystemService(LocationManager::class.java) ?: run {
+                cont.resumeWithException(IllegalStateException("No location manager"))
+                return@suspendCancellableCoroutine
+            }
+            val active = ConcurrentHashMap.newKeySet<String>()
+            active += pickUpdateProviders(lm.getProviders(true))
+            if (active.isEmpty()) {
                 cont.resumeWithException(IllegalStateException("No location provider"))
                 return@suspendCancellableCoroutine
             }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val signal = CancellationSignal()
-            cont.invokeOnCancellation { signal.cancel() }
-            try {
-                lm.getCurrentLocation(provider, signal, { runnable -> runnable.run() }) { location ->
-                    if (location != null) {
+            // Callbacks arrive on the main thread while registration may still run on the caller's.
+            val finished = AtomicBoolean(false)
+            lateinit var listener: android.location.LocationListener
+            listener = locationListenerCompat(
+                onLocation = { location ->
+                    if (isAcceptable(location) && finished.compareAndSet(false, true)) {
+                        lm.removeUpdates(listener)
                         cont.resume(location)
-                    } else {
-                        cont.resumeWithException(IllegalStateException("Location unavailable"))
+                    }
+                },
+                onDisabled = { provider ->
+                    active -= provider
+                    if (active.isEmpty() && finished.compareAndSet(false, true)) {
+                        lm.removeUpdates(listener)
+                        cont.resumeWithException(IllegalStateException("Location provider disabled"))
                     }
                 }
-            } catch (error: SecurityException) {
-                cont.resumeWithException(error)
+            )
+            cont.invokeOnCancellation {
+                finished.set(true)
+                lm.removeUpdates(listener)
             }
-            return@suspendCancellableCoroutine
+            var failure: Exception? = null
+            for (provider in active.toList()) {
+                try {
+                    // Callers run on IO threads without a Looper; a null looper throws there before API 30.
+                    lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                } catch (error: SecurityException) {
+                    // Permission may be revoked after the preceding check.
+                    active -= provider
+                    failure = error
+                } catch (error: IllegalArgumentException) {
+                    // The provider disappeared.
+                    active -= provider
+                    failure = error
+                }
+            }
+            failure?.let { if (active.isEmpty() && finished.compareAndSet(false, true)) cont.resumeWithException(it) }
+            // A fix or a cancellation may have removed the listener before the last registration above.
+            if (finished.get()) lm.removeUpdates(listener)
         }
 
-        lateinit var listener: android.location.LocationListener
-        listener = locationListenerCompat(
-            onLocation = { location ->
-                lm.removeUpdates(listener)
-                if (cont.isActive) cont.resume(location)
-            },
-            onProviderDisabled = {
-                lm.removeUpdates(listener)
-                if (cont.isActive) cont.resumeWithException(IllegalStateException("Location provider disabled"))
-            }
-        )
-        cont.invokeOnCancellation { lm.removeUpdates(listener) }
-        requestSingleUpdateCompat(context, lm, provider, listener)?.let { error ->
-            if (cont.isActive) cont.resumeWithException(error)
-        }
-    }
-
-    private fun pickSingleUpdateProvider(providers: List<String>): String? {
-        return providers.firstOrNull { it == LocationManager.FUSED_PROVIDER }
-            ?: providers.firstOrNull { it == LocationManager.GPS_PROVIDER }
-            ?: providers.firstOrNull { it == LocationManager.NETWORK_PROVIDER }
-            ?: providers.firstOrNull { it != LocationManager.PASSIVE_PROVIDER }
+    /** Without a fused provider, GPS and network run together: indoors only the network may ever answer. */
+    private fun pickUpdateProviders(enabled: List<String>): List<String> = when {
+        LocationManager.FUSED_PROVIDER in enabled -> listOf(LocationManager.FUSED_PROVIDER)
+        else -> enabled.filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
+            .ifEmpty { enabled.filter { it != LocationManager.PASSIVE_PROVIDER }.take(1) }
     }
 
     private fun pickBestLocation(
@@ -282,28 +296,6 @@ object LocationUtils {
         return accuracyScore + recencyScore + providerScore
     }
 
-    /** Returns the failure instead of leaving the continuation to the outer timeout. */
-    private fun requestSingleUpdateCompat(
-        context: Context,
-        locationManager: android.location.LocationManager,
-        provider: String,
-        listener: android.location.LocationListener,
-    ): Exception? {
-        if (!hasLocationPermission(context)) return SecurityException("Location permission is unavailable")
-        return try {
-            // Callers run on IO threads without a Looper; a null looper throws there before API 30.
-            @Suppress("DEPRECATION")
-            locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            null
-        } catch (error: SecurityException) {
-            // Permission may be revoked after the preceding check.
-            error
-        } catch (error: RuntimeException) {
-            // e.g. IllegalArgumentException for a provider that disappeared.
-            error
-        }
-    }
-
     private fun hasLocationPermission(context: Context): Boolean {
         return context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -316,13 +308,13 @@ object LocationUtils {
  */
 internal fun locationListenerCompat(
     onLocation: (Location) -> Unit,
-    onProviderDisabled: () -> Unit = {}
+    onDisabled: (String) -> Unit = {}
 ): android.location.LocationListener = object : android.location.LocationListener {
     override fun onLocationChanged(location: Location) = onLocation(location)
     @Deprecated("Deprecated in Java")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
     override fun onProviderEnabled(provider: String) = Unit
-    override fun onProviderDisabled(provider: String) = onProviderDisabled()
+    override fun onProviderDisabled(provider: String) = onDisabled(provider)
 }
 
 /** See [LocationFixValidity.deviceClockFixTimeMs]. */

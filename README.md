@@ -6,19 +6,19 @@ Map Timeline Tool is an offline-first Android app for manually logging points. Y
 
 - Repository: https://github.com/muchenjiang/map_timeline_tool
 - Google Play: https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool
-- Current app version: **0.1.9**
+- Current app version: **0.2.0**
 
 ## Highlights
 - Manual point logging with timestamp, coordinates, title, note, tags, optional photo, and location-quality metadata.
-- Map and list views, with cached/downloaded tiles available for offline reuse.
-- Optional Quick Add persistent notification for one-tap logging.
+- Map and list views; tiles you have viewed are cached.
+- Optional Quick Add persistent notification: one tap opens a small window that saves a point and closes.
 - Optional sensor capture: barometer, ambient light, accelerometer, gyroscope, magnetometer, and approximate 3-second dBFS noise.
 - Export: CSV, GeoJSON, KML, KMZ, ZIP.
 - Import: CSV, ZIP.
 - The in-app language picker is currently maintained for **English** and **Simplified Chinese**. Older translation files may still exist for compatibility, but they are not treated as fully supported.
 
 ## Permissions
-- **Location**: used for Add, Quick Add, and map centering. If a fresh precise fix is unavailable, the app may allow an approximate or last-known fallback instead of always failing.
+- **Location** (while using the app): used for Add, Quick Add, map centering and the live position on the map. The app does not use background location. If a fresh precise fix is unavailable, Add may use an approximate or recent one and says so.
 - **Notifications** (Android 13+): only needed if you enable the optional Quick Add notification.
 - **Microphone**: only needed if you enable noise capture. Stored noise is approximate dBFS, not calibrated SPL.
 
@@ -42,7 +42,7 @@ Map Timeline Tool is an offline-first Android app for manually logging points. Y
 
 ## Notes
 - The app works offline for local data access. Network is only needed for live map tiles, opening external links, or sharing to other apps/services.
-- Downloaded/cached tiles can be reused offline, but large areas or high zoom ranges can take significant time and storage.
+- Cached tiles are shown offline. Downloading whole areas is not offered, because the tile providers do not allow it.
 - EOX Sentinel-2 Cloudless tiles are for non-commercial use only (BY-NC-SA).
 - Old unreleased or pre-release builds may not be upgrade-compatible with this maintenance release.
 
@@ -94,19 +94,19 @@ Map Timeline Tool 是一款离线优先的 Android 手动打点应用。点位�
 
 - 项目仓库：https://github.com/muchenjiang/map_timeline_tool
 - Google Play：https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool
-- 当前应用版本：**0.1.9**
+- 当前应用版本：**0.2.0**
 
 ## 主要功能
 - 手动打点：记录时间、经纬度、标题、备注、标签、可选照片，以及定位质量元数据。
-- 地图与列表双视图，缓存/下载后的瓦片可离线复用。
-- 可选的通知栏“快速打点”常驻通知。
+- 地图与列表双视图；浏览过的瓦片会缓存。
+- 可选的通知栏“快速打点”常驻通知：点一次即打开小窗口，保存点位后自动关闭。
 - 可选传感器采集：气压、环境光、加速度、陀螺仪、磁力计，以及近似 3 秒 dBFS 噪音。
 - 导出：CSV、GeoJSON、KML、KMZ、ZIP。
 - 导入：CSV、ZIP。
 - 应用内语言选择器目前只维护 **English** 和 **简体中文**；旧翻译文件可能仍然存在，但不再视为完整支持。
 
 ## 权限说明
-- **定位权限**：用于新增打点、通知栏快速打点和地图居中。如果暂时拿不到新鲜且精确的定位，应用可能会允许使用近似定位或最近一次已知定位，而不一定直接失败。
+- **定位权限**（仅使用期间）：用于新增打点、快速打点、地图居中和显示实时位置。应用不使用后台定位。如果暂时拿不到精确定位，新增打点可能使用近似或最近的位置，并会明确提示。
 - **通知权限**（Android 13+）：仅在你启用可选的“快速打点”通知时需要。
 - **麦克风权限**：仅在你启用噪音采集时需要。记录值为近似 dBFS，不是经过校准的 SPL。
 
@@ -130,7 +130,7 @@ Map Timeline Tool 是一款离线优先的 Android 手动打点应用。点位�
 
 ## 说明
 - 应用本地数据访问支持离线；联网主要用于在线地图瓦片、打开外部链接或分享给其他应用/服务。
-- 已缓存/下载的瓦片可离线复用，但大范围或高缩放级别下载会占用较多时间和存储空间。
+- 已缓存的瓦片可离线显示。应用不提供整片区域下载，因为瓦片服务商不允许。
 - EOX Sentinel-2 Cloudless 图层仅限非商业使用（BY-NC-SA）。
 - 旧的未发布或预发布构建版本可能无法直接升级到此维护版本。
 

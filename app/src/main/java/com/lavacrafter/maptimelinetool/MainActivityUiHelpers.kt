@@ -16,11 +16,14 @@ limitations under the License.
 
 package com.lavacrafter.maptimelinetool
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,8 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import com.lavacrafter.maptimelinetool.data.PointEntity
 import com.lavacrafter.maptimelinetool.domain.model.GeoPoint
+import com.lavacrafter.maptimelinetool.notification.hasPreciseLocationPermission
+import com.lavacrafter.maptimelinetool.quickadd.QuickAddEnableAction
+import com.lavacrafter.maptimelinetool.quickadd.resolveQuickAddEnableAction
 import com.lavacrafter.maptimelinetool.ui.ListScreen
 import com.lavacrafter.maptimelinetool.ui.MapScreen
 import com.lavacrafter.maptimelinetool.ui.CenterLocationResult
@@ -295,3 +302,12 @@ internal fun DeleteConfirmationDialog(message: String, onConfirm: () -> Unit, on
         }
     )
 }
+
+/** The next step towards enabling Quick Add, judged by the current permissions. */
+internal fun resolveQuickAddEnableAction(context: Context): QuickAddEnableAction = resolveQuickAddEnableAction(
+    notificationPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+    notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+    preciseLocationGranted = context.hasPreciseLocationPermission(),
+    coarseLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+)

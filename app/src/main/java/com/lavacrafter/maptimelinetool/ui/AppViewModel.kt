@@ -29,7 +29,6 @@ import com.lavacrafter.maptimelinetool.data.toEntity
 import com.lavacrafter.maptimelinetool.data.PointEntity
 import com.lavacrafter.maptimelinetool.data.TagEntity
 import com.lavacrafter.maptimelinetool.AppGraph
-import com.lavacrafter.maptimelinetool.notification.performQuickAdd
 import com.lavacrafter.maptimelinetool.domain.model.GeoPoint
 import com.lavacrafter.maptimelinetool.domain.model.Point
 import com.lavacrafter.maptimelinetool.domain.model.Tag
@@ -104,28 +103,6 @@ class AppViewModel(
     fun consumeCenterLocation(id: String) {
         if (_centerResult.value?.id == id) _centerResult.value = null
     }
-    private var quickEntryJob: kotlinx.coroutines.Job? = null
-    private val _quickEntryRequest = MutableStateFlow(actionFromBundle(savedStateHandle?.get("quick_entry")))
-    val quickEntryRequest = _quickEntryRequest.asStateFlow()
-    fun queueQuickAddEntry() {
-        if (_quickEntryRequest.value != null || quickEntryJob?.isActive == true) return
-        val request = LocationPermissionRequest(LocationAction.QUICK_ADD_ENTRY)
-        savedStateHandle?.set("quick_entry", request.toActionBundle())
-        _quickEntryRequest.value = request
-    }
-    fun consumeQuickAddEntry(id: String) {
-        if (_quickEntryRequest.value?.id == id) {
-            savedStateHandle?.set<android.os.Bundle?>("quick_entry", null)
-            _quickEntryRequest.value = null
-        }
-    }
-    fun performQuickAdd(eventTimeMs: Long) {
-        if (quickEntryJob?.isActive == true) return
-        quickEntryJob = viewModelScope.launch {
-            getApplication<Application>().performQuickAdd(clickTimeMs = eventTimeMs)
-        }
-    }
-
     /** Called once the UI has shown a terminal restore result, so recreation does not replay it. */
     fun acknowledgeRestoreResult() {
         val current = _restoreState.value

@@ -71,7 +71,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lavacrafter.maptimelinetool.R
 import com.lavacrafter.maptimelinetool.NetworkStatus
 import com.lavacrafter.maptimelinetool.data.TagEntity
-import com.lavacrafter.maptimelinetool.quickadd.requiresBackgroundLocationForQuickAdd
 import kotlin.math.roundToInt
 
 private val supportedLanguageOptions = listOf(
@@ -548,11 +547,6 @@ private fun NotificationSettings(
     val preciseLocationGranted = remember(lifecycleState) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
-    val backgroundLocationRequired = requiresBackgroundLocationForQuickAdd(Build.VERSION.SDK_INT)
-    val backgroundLocationGranted = remember(lifecycleState) {
-        !backgroundLocationRequired ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-    }
 
     SettingsSubpageScaffold(
         title = stringResource(R.string.settings_notifications_title),
@@ -572,12 +566,6 @@ private fun NotificationSettings(
             if (!preciseLocationGranted) {
                 Text(
                     text = stringResource(R.string.settings_quick_add_notification_precise_location_hint),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            if (!backgroundLocationGranted) {
-                Text(
-                    text = stringResource(R.string.settings_quick_add_notification_background_location_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
             }

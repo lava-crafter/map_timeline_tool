@@ -25,7 +25,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveFlow
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddLocationCache
-import com.lavacrafter.maptimelinetool.quickadd.QuickAddPassiveLocationUpdater
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddResolver
 import com.lavacrafter.maptimelinetool.quickadd.QuickAddResult
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +65,6 @@ class LegacyLocationFallbackTest {
         listOf("appops set $pkg android:mock_location allow",
             "pm grant $pkg android.permission.ACCESS_FINE_LOCATION",
             "pm grant $pkg android.permission.ACCESS_COARSE_LOCATION",
-            "pm grant $pkg android.permission.ACCESS_BACKGROUND_LOCATION",
             "settings put secure location_mode 3").forEach(::shell)
     }
 
@@ -119,20 +117,13 @@ class LegacyLocationFallbackTest {
 
     @Test fun providerDisabledDuringRequestEndsItWithoutCrashing() = runBlocking {
         installMockProviders()
-        // A passive registration also receives onProviderDisabled; it must not hit AbstractMethodError.
-        val passive = QuickAddPassiveLocationUpdater(context, QuickAddLocationCache(elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos))
-        withContext(Dispatchers.Main) { passive.refreshRegistration(true) }
-        try {
-            val started = SystemClock.elapsedRealtime()
-            val request = async(Dispatchers.IO) { LocationUtils.getFreshLocation(context, 20_000) }
-            delay(1_500)
-            providers.forEach { manager.setTestProviderEnabled(it, false) }
-            assertNull(request.await())
-            assertTrue("request should end on disable, not at the 20 s timeout",
-                SystemClock.elapsedRealtime() - started < 15_000)
-        } finally {
-            withContext(Dispatchers.Main) { passive.refreshRegistration(false) }
-        }
+        val started = SystemClock.elapsedRealtime()
+        val request = async(Dispatchers.IO) { LocationUtils.getFreshLocation(context, 20_000) }
+        delay(1_500)
+        providers.forEach { manager.setTestProviderEnabled(it, false) }
+        assertNull(request.await())
+        assertTrue("request should end on disable, not at the 20 s timeout",
+            SystemClock.elapsedRealtime() - started < 15_000)
     }
 
     private fun pushFix() {

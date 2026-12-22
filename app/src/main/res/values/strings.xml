@@ -68,7 +68,6 @@
     <string name="toast_no_points">No points to export</string>
     <string name="toast_location_failed">Unable to get location. Check permissions/location services.</string>
     <string name="toast_precise_location_failed">Unable to get a fresh precise location. Move to a clearer area and try again.</string>
-    <string name="toast_permission_denied">Location permission denied</string>
     <string name="export_chooser_title">Export CSV</string>
     <string name="toast_export_failed">Export failed</string>
     <string name="toast_cache_cleared">Map cache cleared</string>
@@ -85,12 +84,9 @@
     <string name="toast_point_auto_saved_stale">Point auto-saved using stale last known location</string>
     <string name="toast_location_unavailable_save_failed">No recent usable location. Get a new fix and try again. Point not saved.</string>
     <string name="toast_auto_save_location_failed">Auto-save could not find your location. Point not saved; move to a clearer area and tap Save.</string>
-    <string name="toast_quick_add_saved_from_cache">Quick Add saved using a recent accurate cached location</string>
-    <string name="toast_quick_add_saved_from_fresh">Quick Add saved using a fresh precise location</string>
     <string name="toast_quick_add_failed_no_fresh_accurate_location">Quick Add could not get a fresh accurate location. Point not saved.</string>
     <string name="toast_quick_add_save_failed">Quick Add could not save the point. Please try again.</string>
     <string name="toast_quick_add_precise_permission_required">Quick Add needs precise location permission. Approximate-only access will not save a point.</string>
-    <string name="toast_quick_add_background_permission_required">Quick Add background cache warming needs background location on Android 10+. Enable "Allow all the time" in system settings before turning Quick Add on.</string>
     <string name="toast_noise_permission_denied">Microphone permission denied. Noise capture remains off.</string>
     <string name="toast_quick_add_notification_permission_denied">Notification permission denied. Quick Add stays off.</string>
     <string name="toast_quick_add_notification_permission_required">Quick Add notifications are blocked. Enable notifications in system settings first.</string>
@@ -146,12 +142,11 @@
     <string name="language_follow_system">Follow System</string>
     <string name="settings_notifications_title">Notifications</string>
     <string name="settings_notifications_desc">Optional persistent Quick Add notification.</string>
-    <string name="settings_help_notifications">Quick Add is an optional persistent notification for one-tap point saves. It only saves when a recent accurate cache entry is available or a fresh precise fix can be obtained; otherwise it reports failure without creating a point. While enabled, the app may opportunistically warm a short-lived Quick Add cache from system location updates without continuous tracking. On Android 13+, enabling the notification needs notification permission. To keep that strict cache warm after the app goes to background, Quick Add also needs precise location and, on Android 10+, background location ("Allow all the time").</string>
+    <string name="settings_help_notifications">Quick Add is an optional persistent notification for one-tap point saves. Tapping it opens a small window that finds your location, saves the point and closes by itself. It saves only a precise, current location; otherwise it says so and creates no point. Location is used only while that window is open, never in the background. Android 13 and later also need notification permission.</string>
     <string name="settings_quick_add_notification_label">Quick Add notification</string>
-    <string name="settings_quick_add_notification_desc">Shows an optional persistent notification for strict Quick Add saves using a recent accurate cache or one fresh precise fix. Background cache warming also needs precise location and, on Android 10+, background location.</string>
+    <string name="settings_quick_add_notification_desc">Shows a persistent notification. Tapping it opens a small window that saves a point at your current precise location. Location is not used in the background.</string>
     <string name="settings_quick_add_notification_permission_hint">If you denied notification permission, turn it back on in system settings before enabling Quick Add here.</string>
-    <string name="settings_quick_add_notification_precise_location_hint">Quick Add stays off unless precise location is allowed. Approximate-only access cannot warm or save strict Quick Add locations.</string>
-    <string name="settings_quick_add_notification_background_location_hint">On Android 10+, Quick Add background cache warming needs background location ("Allow all the time"). Without it, Quick Add stays off.</string>
+    <string name="settings_quick_add_notification_precise_location_hint">Quick Add stays off unless precise location is allowed while using the app.</string>
     <string name="settings_sensors_title">Sensors</string>
     <string name="settings_sensors_desc">Configure sensor capture for new points.</string>
     <string name="settings_help_sensors">Turn each sensor on or off independently for new points. Noise capture needs microphone permission and stores approximate dBFS from a short sample, not a calibrated SPL reading.</string>
@@ -165,13 +160,13 @@
     <string name="settings_noise_collect_desc">Requires microphone permission. Captured asynchronously after point save as approximate dBFS, not calibrated SPL.</string>
     <string name="settings_map_operations_title">Map operations</string>
     <string name="settings_map_operations_desc">Location-related add timeout, zoom controls, and marker size.</string>
-    <string name="settings_help_map_operations">Manual Add, Auto-save, and map centering all depend on location permission. Manual Add and Auto-save may still fall back to approximate or last-known locations when needed. Quick Add is stricter: it saves only from a recent accurate Quick Add cache entry or one fresh precise fix, and otherwise fails without saving. This page controls add timeout, zoom buttons, and marker size.</string>
+    <string name="settings_help_map_operations">Manual Add, Auto-save and map centering all need precise location permission. The location is taken when you tap Add. If no precise fix is available, Manual Add asks before using an approximate or recent one, and Auto-save uses one from the last few minutes and says so. Quick Add saves only a precise, current location. This page controls add timeout, zoom buttons, and marker size.</string>
     <string name="settings_photo_compression_title">Photo compression</string>
     <string name="settings_photo_compression_desc">Configure default photo compression behavior.</string>
     <string name="settings_help_photo_compression">Choose whether photos keep original quality or are compressed by default. In compressed mode, pick a format and compression quality.</string>
     <string name="settings_cache_title">Map cache</string>
     <string name="settings_cache_desc">Choose a tile source and cache policy for the map.</string>
-    <string name="settings_help_cache">Select the live tile source and how aggressively the app keeps tiles. Clearing the cache removes tiles not part of downloaded areas. EOX Sentinel-2 Cloudless is for non-commercial use only.</string>
+    <string name="settings_help_cache">Select the live tile source and how aggressively the app keeps tiles. Clearing the cache removes all stored tiles, including previously downloaded areas. EOX Sentinel-2 Cloudless is for non-commercial use only.</string>
     <string name="settings_cache_source_label">Cache tile source</string>
     <string name="settings_cache_source_notice">EOX Sentinel-2 Cloudless is for non-commercial use only (BY-NC-SA).</string>
     <string name="settings_cache_policy_label">Street map cache policy</string>
@@ -211,6 +206,7 @@
     <string name="about_open_play">Open Google Play page</string>
     <string name="about_repo_url">https://github.com/muchenjiang/map_timeline_tool</string>
     <string name="about_play_url">https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool</string>
+    <string name="about_privacy_url" translatable="false">https://github.com/muchenjiang/map_timeline_tool/blob/main/docs/privacy.md</string>
     <string name="about_project_license_title">App license</string>
     <string name="about_project_license_summary">Map Timeline Tool is published as open source under the Apache-2.0 license.</string>
     <string name="about_project_apache_title">Apache-2.0 (original text)</string>
@@ -288,10 +284,9 @@
     <string name="settings_language_restart_now">Restart now</string>
     <string name="settings_language_restart_later">Later</string>
     <string name="notification_channel_name">Quick Add</string>
-    <string name="notification_result_channel_name">Quick Add results</string>
-    <string name="notification_channel_desc">Strict quick add point from notification</string>
+    <string name="notification_channel_desc">Persistent notification that opens the Quick Add window</string>
     <string name="notification_title">Quick add</string>
-    <string name="notification_text">Tap to save a point using a recent accurate location or one fresh precise fix</string>
+    <string name="notification_text">Tap to save a point at your current location</string>
     <string name="exit_title">Exit</string>
     <string name="exit_message">Close Map Timeline Tool?</string>
     <string name="exit_button">Exit</string>
@@ -359,4 +354,17 @@
 
 
 
+    <string name="quick_add_locating">Finding your location…</string>
+    <string name="quick_add_foreground_only">Location is used only while this window is open. Leaving it cancels Quick Add.</string>
+    <string name="quick_add_saving">Saving…</string>
+    <string name="quick_add_saved_with_accuracy">Point saved (accuracy ±%1$.0f m)</string>
+    <string name="quick_add_cancelled">Quick Add cancelled. Point not saved.</string>
+    <string name="quick_add_open_app">Open app</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_close">Close</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="dialog_precise_location_title">Precise location needed</string>
+    <string name="dialog_precise_location_message">Saving a point and centering the map need your precise location while you use the app. In the app settings, open Permissions > Location, choose \"Allow only while using the app\" and turn on \"Use precise location\".</string>
+    <string name="about_open_privacy_policy">Privacy policy</string>
+    <string name="about_privacy_summary">Location is used only while the app or the Quick Add window is open. Points, photos and settings stay on this device unless you export or share them.</string>
 </resources>
