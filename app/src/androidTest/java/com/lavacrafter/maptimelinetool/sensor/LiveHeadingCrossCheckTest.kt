@@ -72,7 +72,7 @@ class LiveHeadingCrossCheckTest {
                 val app = deviceAzimuthDegrees(gravity[0], gravity[1], gravity[2], field[0], field[1], field[2]) ?: return
                 differences += angularDistance(app, referenceHeading(rotationVector))
                 appHeadings += app
-                pitches += accelerometerToPitchDegrees(gravity[1], gravity[2])
+                pitches += accelerometerToPitchDegrees(gravity[0], gravity[1], gravity[2])
                 if (differences.size >= 100) done.countDown()
             }
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
@@ -103,7 +103,8 @@ class LiveHeadingCrossCheckTest {
         // Rows are world east / north / up; column 1 is device +Y, column 2 is device +Z.
         val topEast = r[1].toDouble(); val topNorth = r[4].toDouble()
         val backEast = -r[2].toDouble(); val backNorth = -r[5].toDouble()
-        val useTop = topEast * topEast + topNorth * topNorth >= backEast * backEast + backNorth * backNorth
+        // Row 2 is world up; the top edge points when the screen faces more up or down than sideways.
+        val useTop = r[8] * r[8] >= 0.5f
         val deg = if (useTop) Math.toDegrees(atan2(topEast, topNorth)) else Math.toDegrees(atan2(backEast, backNorth))
         return ((deg.toFloat() % 360f) + 360f) % 360f
     }

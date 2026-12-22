@@ -271,4 +271,7 @@
     <string name="dialog_precise_location_message">ポイントの保存と地図の中央表示には、アプリ使用中の正確な位置情報が必要です。アプリの設定で「権限 > 位置情報」を開き、「アプリの使用中のみ許可」を選び、「正確な位置情報を使用」をオンにしてください。</string>
     <string name="about_open_privacy_policy">プライバシー ポリシー</string>
     <string name="about_privacy_summary">位置情報は、アプリまたはクイック追加ウィンドウを開いている間だけ使用されます。ポイント、写真、設定は、書き出しや共有をしない限りこの端末に保存されます。</string>
+    <string name="toast_import_csv_encoding">この CSV は UTF-8 で保存されていません。「CSV UTF-8」で保存し直してからインポートしてください。</string>
+    <string name="file_task_running_title">処理中…</string>
+    <string name="file_task_running_message">大きなバックアップには数分かかることがあります。完了するまでアプリを開いたままにしてください。</string>
 </resources>

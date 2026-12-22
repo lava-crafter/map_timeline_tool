@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">Salvar um ponto e centralizar o mapa exigem sua localização precisa enquanto você usa o app. Nas configurações do app, abra Permissões > Localização, escolha permitir somente durante o uso e ative a localização precisa.</string>
     <string name="about_open_privacy_policy">Política de privacidade</string>
     <string name="about_privacy_summary">A localização só é usada enquanto o app ou a janela de adição rápida está aberta. Pontos, fotos e configurações ficam neste dispositivo, a menos que você os exporte ou compartilhe.</string>
+    <string name="toast_import_csv_encoding">Este CSV não está salvo em UTF-8. Salve-o como \"CSV UTF-8\" e importe novamente.</string>
+    <string name="file_task_running_title">Processando…</string>
+    <string name="file_task_running_message">Backups grandes podem levar alguns minutos. Mantenha o app aberto até terminar.</string>
 </resources>

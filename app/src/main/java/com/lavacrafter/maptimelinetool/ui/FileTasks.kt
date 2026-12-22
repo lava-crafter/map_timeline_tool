@@ -21,6 +21,8 @@ sealed interface FileTaskResult {
     ) : FileTaskResult
     data class BackupReady(val uri: Uri, val count: Int, val missingPhotoCount: Int) : FileTaskResult
     data class Failed(val kind: FileTaskKind) : FileTaskResult
+    /** The CSV is not UTF-8, e.g. re-saved by Excel in a local encoding. */
+    data object CsvEncodingUnsupported : FileTaskResult
 }
 
 sealed interface FileTaskState {

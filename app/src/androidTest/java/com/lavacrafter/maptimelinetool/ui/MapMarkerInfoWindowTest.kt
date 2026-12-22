@@ -16,6 +16,8 @@ limitations under the License.
 
 package com.lavacrafter.maptimelinetool.ui
 
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -57,16 +59,35 @@ class MapMarkerInfoWindowTest {
         compose.runOnIdle {
             val (a, b) = markers().sortedBy { it.id }
             assertSame(a.infoWindow, b.infoWindow)
-            a.showInfoWindow(); a.infoWindow.view.performClick()
-            b.showInfoWindow(); b.infoWindow.view.performClick()
+        }
+        // One tap per frame: View posts its click, so each must run before the shared bubble moves on.
+        for (id in listOf("1", "2")) {
+            compose.runOnIdle {
+                val marker = markers().single { it.id == id }
+                marker.showInfoWindow(); tap(marker.infoWindow.view)
+            }
+            compose.waitUntil(5_000) { edited.size == id.toInt() }
+        }
+        compose.runOnIdle {
             points = listOf(points[0].copy(title = "A edited"), points[1])
         }
         compose.waitUntil(10_000) { compose.runOnIdle { markers().any { it.title == "A edited" } } }
         compose.runOnIdle {
             val a = markers().single { it.id == "1" }
-            a.showInfoWindow(); a.infoWindow.view.performClick()
+            a.showInfoWindow(); tap(a.infoWindow.view)
         }
+        compose.waitUntil(5_000) { edited.size == 3 }
         assertEquals(listOf("A", "B", "A edited"), edited.map { it.title })
+    }
+
+    /** Real touch dispatch: performClick() would also pass while a touch listener swallows every tap. */
+    private fun tap(view: View) {
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(now, now, action, 5f, 5f, 0)
+            view.dispatchTouchEvent(event)
+            event.recycle()
+        }
     }
 
     private fun markers(): List<Marker> =

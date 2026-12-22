@@ -24,6 +24,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Point
 import android.location.LocationManager
+import android.text.TextUtils
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,7 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.infowindow.InfoWindow
 import org.osmdroid.views.overlay.infowindow.MarkerInfoWindow
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -89,6 +91,9 @@ fun MapScreen(
     points: List<PointEntity>,
     selectedPointId: Long?,
     onEditPoint: (PointEntity) -> Unit,
+    /** Changes with every selection, so choosing the same point again moves the map to it again. */
+    selectionRequest: Int = 0,
+    viewport: MapViewport = remember { MapViewport() },
     isActive: Boolean,
     zoomBehavior: ZoomButtonBehavior,
     markerScale: Float,
@@ -102,7 +107,6 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
-    val sdf = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapView: MapView? by remember { mutableStateOf(null) }
     // Destroyed in the lifecycle effect's onDispose, so recreate them together with that effect.
@@ -117,6 +121,8 @@ fun MapScreen(
     val headingOverlay = remember { HeadingLocationOverlay(context) }
     headingOverlay.invalidateMap = { mapView?.postInvalidateOnAnimation() }
     val today by rememberCurrentLocalDay()
+    // The formatter keeps the zone it was created with.
+    val sdf = remember(today.zone) { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val todayOrderById = remember(points, today) { buildTodayOrder(points, today) }
     var interactionToken by remember { mutableStateOf(0) }
     var showZoomTransient by remember { mutableStateOf(false) }
@@ -138,15 +144,20 @@ fun MapScreen(
         }
     }
 
-    // Re-center only when the selection or the selected point's position changes; noise/note edits or other
-    // points arriving must not pull the user's viewport back.
+    val markerCache = remember { HashMap<Long, Pair<MarkerSignature, Marker>>() }
+
+    // A selection moves the map exactly once: point updates, tab switches and recreation must not pull the
+    // user's viewport back to it.
     val selectedTarget = selectedPointId?.let { id -> points.find { it.id == id } }
-        ?.let { GeoPoint(it.latitude, it.longitude) }
-    LaunchedEffect(selectedPointId, selectedTarget?.latitude, selectedTarget?.longitude, mapView) {
+    LaunchedEffect(selectionRequest, selectedTarget != null, mapView) {
         val map = mapView ?: return@LaunchedEffect
         val target = selectedTarget ?: return@LaunchedEffect
+        if (selectionRequest == viewport.handledSelectionRequest) return@LaunchedEffect
+        viewport.handledSelectionRequest = selectionRequest
         map.controller.setZoom(16.0)
-        map.controller.animateTo(target)
+        map.controller.animateTo(GeoPoint(target.latitude, target.longitude))
+        InfoWindow.closeAllInfoWindowsOn(map)
+        markerCache[target.id]?.second?.showInfoWindow()
     }
 
     LaunchedEffect(centerResult?.id, mapView) {
@@ -219,7 +230,6 @@ fun MapScreen(
         return OnlineMapTileProvider(viewContext, source, networkCheck, filesystemCache)
     }
 
-    val markerCache = remember { HashMap<Long, Pair<MarkerSignature, Marker>>() }
     val currentOnEditPoint by rememberUpdatedState(onEditPoint)
     // One bubble per map, not per marker: InfoWindow inflates its view and registers with the map in its
     // constructor, so a window per marker kept a view tree per point and exhausted the heap near 10k points.
@@ -228,11 +238,20 @@ fun MapScreen(
     fun pointInfoWindow(map: MapView): MarkerInfoWindow =
         infoWindowHolder[0]?.takeIf { it.mapView === map }
             ?: object : MarkerInfoWindow(org.osmdroid.library.R.layout.bonuspack_bubble, map) {
+                init {
+                    // osmdroid's own touch listener consumes every touch to close the bubble, so a click
+                    // listener would never run.
+                    mView.setOnTouchListener(null)
+                }
+
                 override fun onOpen(item: Any?) {
                     super.onOpen(item)
                     val point = (item as? Marker)?.relatedObject as? PointEntity
                     mView.setBackgroundColor(INFO_WINDOW_BACKGROUND_COLOR)
-                    mView.setOnClickListener { point?.let(currentOnEditPoint) }
+                    mView.setOnClickListener {
+                        close()
+                        point?.let(currentOnEditPoint)
+                    }
                 }
             }.also { infoWindowHolder[0] = it }
 
@@ -251,12 +270,9 @@ fun MapScreen(
             id = p.id.toString()
             position = GeoPoint(p.latitude, p.longitude)
             title = p.title
-            snippet = p.note
-            subDescription = if (lookDescription != null) {
-                "$timeDescription\n$lookDescription"
-            } else {
-                timeDescription
-            }
+            // The bubble renders these two as HTML.
+            snippet = p.note.toBubbleHtml()
+            subDescription = listOfNotNull(timeDescription, lookDescription).joinToString("\n").toBubbleHtml()
             icon = createCounterIcon(context, order?.toString().orEmpty(), color, markerScale)
             // Markers are rebuilt whenever their point's content changes, so this is the latest point.
             relatedObject = p
@@ -286,18 +302,30 @@ fun MapScreen(
                     tileProvider.setUseDataConnection(mapAccessPolicy.allowNetwork)
                     setMultiTouchControls(true)
                     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                    controller.setZoom(16.0)
-                    if (points.isNotEmpty()) {
-                        val last = points.first()
-                        controller.setCenter(GeoPoint(last.latitude, last.longitude))
+                    applyZoomLimits(mapTileSourceById(mapTileSourceId))
+                    isVerticalMapRepetitionEnabled = false
+                    val savedLatitude = viewport.latitude
+                    val savedLongitude = viewport.longitude
+                    if (savedLatitude != null && savedLongitude != null) {
+                        controller.setZoom(viewport.zoom)
+                        controller.setCenter(GeoPoint(savedLatitude, savedLongitude))
+                        hasAutoCentered = true
+                    } else {
+                        // Nothing to show yet: an overview instead of open sea at street level.
+                        controller.setZoom(OVERVIEW_ZOOM)
+                        controller.setCenter(GeoPoint(OVERVIEW_LATITUDE, 0.0))
                     }
                     addMapListener(object : MapListener {
-                        override fun onScroll(event: ScrollEvent?): Boolean {
-                            onMapInteraction.value.invoke()
-                            return false
-                        }
+                        override fun onScroll(event: ScrollEvent?): Boolean = onMoved()
 
-                        override fun onZoom(event: ZoomEvent?): Boolean {
+                        override fun onZoom(event: ZoomEvent?): Boolean = onMoved()
+
+                        private fun onMoved(): Boolean {
+                            if (hasAutoCentered) {
+                                viewport.latitude = mapCenter.latitude
+                                viewport.longitude = mapCenter.longitude
+                                viewport.zoom = zoomLevelDouble
+                            }
                             onMapInteraction.value.invoke()
                             return false
                         }
@@ -314,6 +342,7 @@ fun MapScreen(
                 policyNetworkCheck = null
                 policyFilesystemCache = null
                 headingOverlay.invalidateMap = null
+                headingOverlay.onLocation = null
                 mapView = null
             },
             update = { map ->
@@ -325,6 +354,7 @@ fun MapScreen(
                     policyFilesystemCache?.allowWrites = false
                     map.setTileProvider(createTileProvider(map.context, targetSource))
                     map.setTileSource(targetSource)
+                    map.applyZoomLimits(mapTileSourceById(mapTileSourceId))
                 }
                 policyNetworkCheck?.allowNetwork = mapAccessPolicy.allowNetwork
                 policyFilesystemCache?.allowWrites = mapAccessPolicy.allowCacheWrites
@@ -332,22 +362,20 @@ fun MapScreen(
                 map.setUseDataConnection(mapAccessPolicy.allowNetwork)
                 map.tileProvider.setUseDataConnection(mapAccessPolicy.allowNetwork)
 
-                if (!hasAutoCentered) {
-                    if (points.isNotEmpty()) {
-                        val last = points.first()
-                        map.controller.setZoom(16.0)
-                        map.controller.setCenter(GeoPoint(last.latitude, last.longitude))
-                        hasAutoCentered = true
-                    } else if (headingOverlay.location != null) {
-                        val loc = headingOverlay.location!!
-                        map.controller.setZoom(16.0)
-                        map.controller.setCenter(GeoPoint(loc.latitude, loc.longitude))
-                        hasAutoCentered = true
-                    }
+                fun autoCenter(latitude: Double, longitude: Double) {
+                    if (hasAutoCentered) return
+                    hasAutoCentered = true
+                    map.controller.setZoom(16.0)
+                    map.controller.setCenter(GeoPoint(latitude, longitude))
+                }
+                points.firstOrNull()?.let { autoCenter(it.latitude, it.longitude) }
+                // Without points, go to the first position once, unless the user has already zoomed in somewhere.
+                headingOverlay.onLocation = { location ->
+                    if (map.zoomLevelDouble <= OVERVIEW_ZOOM) autoCenter(location.latitude, location.longitude)
                 }
 
                 val signature = MapOverlaySignature(
-                    selectedPointId = selectedPointId,
+                    zone = today.zone,
                     markerScale = markerScale,
                     todayOrderById = todayOrderById,
                     points = points.map { it.toOverlaySignature() }
@@ -356,13 +384,14 @@ fun MapScreen(
                     return@AndroidView
                 }
                 // Open bubbles may belong to markers being replaced; close them so none shows (or edits) stale data.
+                val openPointId = infoWindowHolder[0]?.takeIf { it.isOpen }?.markerReference?.id
                 InfoWindow.closeAllInfoWindowsOn(map)
                 // Reuse markers (and their icon bitmaps) whose rendered content is unchanged, so a single point
                 // update allocates a constant number of markers instead of rebuilding all of them.
                 val livePointIds = HashSet<Long>(points.size)
                 val markers = points.map { p ->
                     val order = todayOrderById[p.id]
-                    val markerSignature = MarkerSignature(p.toOverlaySignature(), order, markerScale)
+                    val markerSignature = MarkerSignature(p.toOverlaySignature(), order, markerScale, today.zone)
                     livePointIds += p.id
                     val cached = markerCache[p.id]
                     if (cached != null && cached.first == markerSignature) {
@@ -376,7 +405,7 @@ fun MapScreen(
                 removedIds.forEach { id -> markerCache.remove(id)?.second?.onDetach(map) }
                 map.overlays.clear()
                 map.overlays.addAll(markers)
-                markers.firstOrNull { it.id == selectedPointId?.toString() }?.showInfoWindow()
+                openPointId?.let { id -> markers.firstOrNull { it.id == id }?.showInfoWindow() }
                 map.overlays.add(
                     MapEventsOverlay(object : MapEventsReceiver {
                         override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
@@ -499,8 +528,20 @@ fun MapScreen(
 
 }
 
+private const val OVERVIEW_ZOOM = 3.0
+private const val OVERVIEW_LATITUDE = 20.0
+
+/** Tiles end at the source's last level; one level more only enlarges them. */
+private fun MapView.applyZoomLimits(source: DownloadTileSource) {
+    minZoomLevel = OVERVIEW_ZOOM
+    maxZoomLevel = source.maxZoom + 1.0
+    if (zoomLevelDouble > maxZoomLevel) controller.setZoom(maxZoomLevel)
+}
+
+internal fun String.toBubbleHtml(): String = TextUtils.htmlEncode(this).replace("\n", "<br>")
+
 private data class MapOverlaySignature(
-    val selectedPointId: Long?,
+    val zone: ZoneId,
     val markerScale: Float,
     val todayOrderById: Map<Long, Int>,
     val points: List<PointOverlaySignature>
@@ -509,7 +550,8 @@ private data class MapOverlaySignature(
 private data class MarkerSignature(
     val point: PointOverlaySignature,
     val todayOrder: Int?,
-    val markerScale: Float
+    val markerScale: Float,
+    val zone: ZoneId
 )
 
 private data class PointOverlaySignature(
@@ -571,7 +613,7 @@ private fun createCounterIcon(
     }
     val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = Color.WHITE
-        textSize = 32f * normalized
+        textSize = size * 0.45f
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }

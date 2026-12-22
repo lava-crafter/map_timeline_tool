@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">שמירת נקודה ומרכוז המפה דורשים את המיקום המדויק שלך בזמן השימוש באפליקציה. בהגדרות האפליקציה פתחו הרשאות > מיקום, בחרו לאשר רק בזמן השימוש והפעילו מיקום מדויק.</string>
     <string name="about_open_privacy_policy">מדיניות פרטיות</string>
     <string name="about_privacy_summary">המיקום משמש רק כשהאפליקציה או חלון ההוספה המהירה פתוחים. הנקודות, התמונות וההגדרות נשארות במכשיר, אלא אם תייצאו או תשתפו אותן.</string>
+    <string name="toast_import_csv_encoding">קובץ ה-CSV הזה לא נשמר בקידוד UTF-8. שמרו אותו כ-\"CSV UTF-8\" וייבאו שוב.</string>
+    <string name="file_task_running_title">מתבצע…</string>
+    <string name="file_task_running_message">גיבויים גדולים עשויים להימשך כמה דקות. השאירו את האפליקציה פתוחה עד לסיום.</string>
 </resources>

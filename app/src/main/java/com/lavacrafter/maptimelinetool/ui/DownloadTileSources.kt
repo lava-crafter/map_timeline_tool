@@ -83,7 +83,9 @@ val mapTileSources = downloadTileSources + listOf(
         attributionRes = R.string.tile_source_attribution_eox_sentinel2_cloudless,
         templateUrl = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg",
         policyFlags = TileSourcePolicy.FLAG_USER_AGENT_MEANINGFUL,
-        tileExtension = ".jpg"
+        tileExtension = ".jpg",
+        // The server answers 404 above this level.
+        maxZoom = 18
     )
 )
 

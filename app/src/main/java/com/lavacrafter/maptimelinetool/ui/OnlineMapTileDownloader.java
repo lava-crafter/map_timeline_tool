@@ -35,6 +35,7 @@ public final class OnlineMapTileDownloader extends MapTileDownloader {
 
     public OnlineMapTileDownloader(ITileSource source, IFilesystemCache cache, INetworkAvailablityCheck networkCheck) {
         super(source, cache, networkCheck);
+        setTileDownloader(new TimeoutTileDownloader());
     }
 
     @Override

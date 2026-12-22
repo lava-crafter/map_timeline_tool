@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">Guardar un punto y centrar el mapa requieren tu ubicación exacta mientras usas la app. En los ajustes de la app, abre Permisos > Ubicación, elige permitir solo mientras se usa la app y activa la ubicación exacta.</string>
     <string name="about_open_privacy_policy">Política de privacidad</string>
     <string name="about_privacy_summary">La ubicación solo se usa mientras la app o la ventana de registro rápido están abiertas. Los puntos, las fotos y los ajustes permanecen en este dispositivo salvo que los exportes o compartas.</string>
+    <string name="toast_import_csv_encoding">Este CSV no está guardado en UTF-8. Guárdalo como \"CSV UTF-8\" e impórtalo de nuevo.</string>
+    <string name="file_task_running_title">Procesando…</string>
+    <string name="file_task_running_message">Las copias grandes pueden tardar unos minutos. Mantén la app abierta hasta que termine.</string>
 </resources>

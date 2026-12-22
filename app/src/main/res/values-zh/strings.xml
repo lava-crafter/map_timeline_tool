@@ -360,4 +360,7 @@
     <string name="dialog_precise_location_message">保存点位和地图居中需要在使用应用时获取你的精确位置。请在应用设置中打开“权限 > 位置信息”，选择“仅在使用该应用时允许”，并开启“使用确切位置”。</string>
     <string name="about_open_privacy_policy">隐私政策</string>
     <string name="about_privacy_summary">仅在应用或快速打点窗口打开时使用位置。点位、照片和设置保存在本设备上，除非你主动导出或分享。</string>
+    <string name="toast_import_csv_encoding">这个 CSV 不是 UTF-8 编码。请另存为“CSV UTF-8”后重新导入。</string>
+    <string name="file_task_running_title">正在处理…</string>
+    <string name="file_task_running_message">较大的备份可能需要几分钟。完成前请不要关闭应用。</string>
 </resources>

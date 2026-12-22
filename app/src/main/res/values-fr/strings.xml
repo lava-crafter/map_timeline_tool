@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">Enregistrer un point et centrer la carte nécessitent votre position exacte pendant l\'utilisation de l\'application. Dans les paramètres de l\'application, ouvrez Autorisations > Position, choisissez de l\'autoriser uniquement pendant l\'utilisation et activez la position exacte.</string>
     <string name="about_open_privacy_policy">Politique de confidentialité</string>
     <string name="about_privacy_summary">La position n\'est utilisée que lorsque l\'application ou la fenêtre d\'ajout rapide est ouverte. Les points, photos et paramètres restent sur cet appareil, sauf si vous les exportez ou les partagez.</string>
+    <string name="toast_import_csv_encoding">Ce CSV n\'est pas enregistré en UTF-8. Enregistrez-le au format \"CSV UTF-8\" puis réimportez-le.</string>
+    <string name="file_task_running_title">En cours…</string>
+    <string name="file_task_running_message">Les sauvegardes volumineuses peuvent prendre quelques minutes. Gardez l\'application ouverte jusqu\'à la fin.</string>
 </resources>

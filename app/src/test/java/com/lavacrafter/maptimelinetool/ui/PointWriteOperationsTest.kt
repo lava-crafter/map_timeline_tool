@@ -17,6 +17,7 @@ class PointWriteOperationsTest {
         assertTrue(canAdvanceAutoSave(true, event, false, PointWriteState.Idle, false))
         assertFalse(canAdvanceAutoSave(true, event, false, PointWriteState.Idle, true))
         assertFalse(canAdvanceAutoSave(true, event, true, PointWriteState.Idle, false))
+        assertFalse(canAdvanceAutoSave(true, event, false, PointWriteState.Idle, false, tagPickerOpen = true))
         assertFalse(canAdvanceAutoSave(false, event, false, PointWriteState.Idle, false))
         assertFalse(canAdvanceAutoSave(true, null, false, PointWriteState.Idle, false))
         assertFalse(canAdvanceAutoSave(true, event, false, PointWriteState.Running("id", request()), false))

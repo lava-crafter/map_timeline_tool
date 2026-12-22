@@ -56,7 +56,9 @@ import androidx.lifecycle.lifecycleScope
 import com.lavacrafter.maptimelinetool.MainActivity
 import com.lavacrafter.maptimelinetool.R
 import com.lavacrafter.maptimelinetool.appGraph
+import com.lavacrafter.maptimelinetool.data.toUi
 import com.lavacrafter.maptimelinetool.notification.hasPreciseLocationPermission
+import com.lavacrafter.maptimelinetool.ui.syncLanguagePreferenceAtStart
 import com.lavacrafter.maptimelinetool.ui.theme.MapTimelineToolTheme
 import com.lavacrafter.maptimelinetool.vibrateOnce
 import kotlinx.coroutines.delay
@@ -76,6 +78,8 @@ class QuickAddActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // This window may start the process, before MainActivity could apply the in-app language.
+        syncLanguagePreferenceAtStart(appGraph().settingsManagementUseCase.getLanguagePreference().toUi())
         // The screen timeout may be shorter than a cold GPS start, and a dark screen would cancel the request.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (savedInstanceState == null) viewModel.start() else viewModel.recover()

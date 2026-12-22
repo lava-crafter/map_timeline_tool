@@ -38,6 +38,7 @@ class HeadingLocationOverlay(private val context: Context) : Overlay(), IMyLocat
     var location: Location? = null
     @Volatile
     var invalidateMap: (() -> Unit)? = null
+    var onLocation: ((Location) -> Unit)? = null
     private var bearing: Float = 0f
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#2196F3")
@@ -52,6 +53,7 @@ class HeadingLocationOverlay(private val context: Context) : Overlay(), IMyLocat
         if (location != null) {
             this.location = location
             LocationUtils.cacheLocation(context, location)
+            onLocation?.invoke(location)
             invalidateMap?.invoke()
         }
     }

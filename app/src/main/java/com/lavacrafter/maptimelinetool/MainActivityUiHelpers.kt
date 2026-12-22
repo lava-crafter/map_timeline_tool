@@ -24,6 +24,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,17 +38,23 @@ import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.BottomSheetScaffoldState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.WindowCompat
 import com.lavacrafter.maptimelinetool.data.PointEntity
 import com.lavacrafter.maptimelinetool.domain.model.GeoPoint
 import com.lavacrafter.maptimelinetool.notification.hasPreciseLocationPermission
@@ -55,10 +62,12 @@ import com.lavacrafter.maptimelinetool.quickadd.QuickAddEnableAction
 import com.lavacrafter.maptimelinetool.quickadd.resolveQuickAddEnableAction
 import com.lavacrafter.maptimelinetool.ui.ListScreen
 import com.lavacrafter.maptimelinetool.ui.MapScreen
+import com.lavacrafter.maptimelinetool.ui.MapViewport
 import com.lavacrafter.maptimelinetool.ui.CenterLocationResult
 import com.lavacrafter.maptimelinetool.ui.MapTileAccessPolicy
 import com.lavacrafter.maptimelinetool.ui.ZoomButtonBehavior
 import java.io.File
+import kotlinx.coroutines.delay
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.modules.SqlTileWriter
 
@@ -67,6 +76,8 @@ import org.osmdroid.tileprovider.modules.SqlTileWriter
 internal fun MapWithListSheet(
     points: List<PointEntity>,
     selectedPointId: Long?,
+    selectionRequest: Int,
+    viewport: MapViewport,
     onSelectPoint: (PointEntity) -> Unit,
     onLongPressPoint: (PointEntity) -> Unit,
     onEditPointFromMap: (PointEntity) -> Unit,
@@ -101,6 +112,8 @@ internal fun MapWithListSheet(
             MapScreen(
                 points = points,
                 selectedPointId = selectedPointId,
+                selectionRequest = selectionRequest,
+                viewport = viewport,
                 onEditPoint = onEditPointFromMap,
                 isActive = isActive,
                 zoomBehavior = zoomBehavior,
@@ -311,3 +324,43 @@ internal fun resolveQuickAddEnableAction(context: Context): QuickAddEnableAction
     preciseLocationGranted = context.hasPreciseLocationPermission(),
     coarseLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 )
+
+/** Blocks other file actions while one runs; short tasks finish before it appears. */
+@Composable
+internal fun FileTaskProgressDialog() {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(400L)
+        visible = true
+    }
+    if (!visible) return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.file_task_running_title)) },
+        text = {
+            Column {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(stringResource(R.string.file_task_running_message))
+            }
+        },
+        confirmButton = {}
+    )
+}
+
+/**
+ * Android 15+ draws the app behind transparent system bars and keeps their icons light by default, which hides
+ * them on the light theme. The in-app theme can differ from the system's, so resources cannot decide this.
+ */
+@Composable
+internal fun SystemBarIconColors(darkTheme: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    val activity = LocalActivity.current ?: return
+    val view = LocalView.current
+    LaunchedEffect(activity, view, darkTheme) {
+        WindowCompat.getInsetsController(activity.window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+}

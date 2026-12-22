@@ -55,6 +55,21 @@ class SensorReadableTest {
     }
 
     @Test
+    fun `upright landscape points with the camera, not sideways`() {
+        // Back camera north, tilted a few degrees either way; +X or -X is up.
+        for (side in listOf(1f, -1f)) for (tilt in listOf(-10.0, -5.0, 0.0, 5.0, 10.0)) {
+            val c = kotlin.math.cos(Math.toRadians(tilt)).toFloat()
+            val s = kotlin.math.sin(Math.toRadians(tilt)).toFloat()
+            // up = (side*c, 0, s), north = (side*s, 0, -c); the field points north and down.
+            val heading = deviceAzimuthDegrees(
+                side * c * 9.8f, 0f, s * 9.8f,
+                side * (s * 20f - c * 40f), 0f, -c * 20f - s * 40f
+            )!!
+            assertEquals("side $side tilt $tilt", 0f, if (heading > 180f) heading - 360f else heading, 0.5f)
+        }
+    }
+
+    @Test
     fun `degenerate vectors give no heading`() {
         assertNull(deviceAzimuthDegrees(0f, 0f, 0f, 0f, 20f, -40f))
         assertNull(deviceAzimuthDegrees(0f, 0f, 9.8f, 0f, 0f, -40f))
@@ -62,8 +77,11 @@ class SensorReadableTest {
 
     @Test
     fun `accelerometer pitch conversion gives device tilt`() {        
-        assertEquals(0f, accelerometerToPitchDegrees(0f, 9.8f), 0.001f) // Flat 
-        assertEquals(89f, accelerometerToPitchDegrees(9.8f, 0f), 0.001f) // Upright, clamped to 89
+        assertEquals(0f, accelerometerToPitchDegrees(0f, 0f, 9.8f), 0.001f) // Flat 
+        assertEquals(89f, accelerometerToPitchDegrees(0f, 9.8f, 0f), 0.001f) // Upright, clamped to 89
+        assertEquals(89f, accelerometerToPitchDegrees(9.8f, 0f, 0f), 0.001f) // Upright landscape, either way round
+        assertEquals(89f, accelerometerToPitchDegrees(-9.8f, 0f, 0f), 0.001f)
+        assertEquals(0f, accelerometerToPitchDegrees(4.9f, 0f, 8.5f), 0.001f) // Flat, rolled sideways
     }
 
     @Test

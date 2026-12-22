@@ -113,7 +113,9 @@ import com.lavacrafter.maptimelinetool.ui.SettingsViewModel
 import com.lavacrafter.maptimelinetool.ui.downloadTileSourceById
 import com.lavacrafter.maptimelinetool.ui.ZoomButtonBehavior
 import com.lavacrafter.maptimelinetool.ui.resolveMapTileAccessPolicy
+import com.lavacrafter.maptimelinetool.ui.MapViewport
 import com.lavacrafter.maptimelinetool.ui.applyLanguagePreference
+import com.lavacrafter.maptimelinetool.ui.syncLanguagePreferenceAtStart
 import com.lavacrafter.maptimelinetool.domain.usecase.LocationSaveQuality
 import com.lavacrafter.maptimelinetool.notification.hasPreciseLocationPermission
 import com.lavacrafter.maptimelinetool.notification.syncQuickAddNotification
@@ -147,18 +149,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val settingsUseCase = graph.settingsManagementUseCase
-
-        applyLanguagePreference(settingsUseCase.getLanguagePreference().toUi())
+        settingsViewModel.adoptLanguagePreference(
+            syncLanguagePreferenceAtStart(settingsViewModel.uiState.value.languagePreference)
+        )
 
         setContent {
             val settingsState by settingsViewModel.uiState.collectAsState()
             val isSystemDark = isSystemInDarkTheme()
-            MapTimelineToolTheme(darkTheme = if (settingsState.followSystemTheme) isSystemDark else settingsState.isDarkTheme) {
+            val darkTheme = if (settingsState.followSystemTheme) isSystemDark else settingsState.isDarkTheme
+            SystemBarIconColors(darkTheme)
+            MapTimelineToolTheme(darkTheme = darkTheme) {
                 val context = LocalContext.current
                 val resources = LocalResources.current
-                var showTagPickerForAdd by remember { mutableStateOf(false) }
-                var showTagPickerForEdit by remember { mutableStateOf(false) }
+                var showTagPickerForAdd by rememberSaveable { mutableStateOf(false) }
+                var showTagPickerForEdit by rememberSaveable { mutableStateOf(false) }
                 var showMapDownload by rememberSaveable { mutableStateOf(false) }
                 var showExportFlow by rememberSaveable { mutableStateOf(false) }
                 var showZipExportOptions by rememberSaveable { mutableStateOf(false) }
@@ -193,7 +197,7 @@ class MainActivity : AppCompatActivity() {
                 val centerResult by viewModel.centerResult.collectAsState()
                 var remainingSeconds by rememberSaveable { mutableStateOf(settingsState.timeoutSeconds) }
                 var isCountdownPaused by rememberSaveable { mutableStateOf(false) }
-                var lastTypingTime by remember { mutableStateOf<Long?>(null) }
+                var lastTypingTime by rememberSaveable { mutableStateOf<Long?>(null) }
                 val scaffoldState = rememberBottomSheetScaffoldState()
                 val sheetState = scaffoldState.bottomSheetState
                 var tab by rememberSaveable { mutableStateOf(0) }
@@ -201,6 +205,8 @@ class MainActivity : AppCompatActivity() {
                 var showDialog by rememberSaveable { mutableStateOf(false) }
                 var pendingTimestamp by rememberSaveable { mutableStateOf<Long?>(null) }
                 var selectedPointId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var selectionRequest by rememberSaveable { mutableStateOf(0) }
+                val mapViewport = rememberSaveable(saver = MapViewport.Saver) { MapViewport() }
                 val pointsState = viewModel.points.collectAsState().value
                 var editingPointId by rememberSaveable { mutableStateOf<Long?>(null) }
                 val editingPoint = pointsState.firstOrNull { it.id == editingPointId }
@@ -428,10 +434,14 @@ class MainActivity : AppCompatActivity() {
                     // The task outlives this Activity; capture the ViewModel, never the Activity.
                     val appViewModel = viewModel
                     val started = appViewModel.fileTasks.start(FileTaskKind.CSV_IMPORT) {
-                        val parsed = withContext(Dispatchers.IO) {
-                            appContext.contentResolver.openInputStream(uri)?.use { input ->
-                                CsvImporter.parseOrdinaryCsv(CsvImporter.strictUtf8Reader(input))
-                            } ?: throw IOException("Failed to open CSV import")
+                        val parsed = try {
+                            withContext(Dispatchers.IO) {
+                                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                                    CsvImporter.parseOrdinaryCsv(CsvImporter.strictUtf8Reader(input))
+                                } ?: throw IOException("Failed to open CSV import")
+                            }
+                        } catch (_: CharacterCodingException) {
+                            return@start FileTaskResult.CsvEncodingUnsupported
                         }
                         val result = appViewModel.importPoints(parsed.points)
                         FileTaskResult.CsvImported(result.imported, parsed.skipped, parsed.warnings, result.duplicates)
@@ -480,6 +490,8 @@ class MainActivity : AppCompatActivity() {
                         }
                     )
                 }
+
+                if (fileTaskState is FileTaskState.Running) FileTaskProgressDialog()
 
                 val restoreState by viewModel.restoreState.collectAsState()
                 if (restoreState == RestoreState.Validating || restoreState == RestoreState.Restoring ||
@@ -867,16 +879,21 @@ class MainActivity : AppCompatActivity() {
                         resetPendingAddDialogState(clearPendingPhoto = true)
                     }
                 }
-                BackHandler(showAbout) { showAbout = false }
-                BackHandler(showMapDownload) { showMapDownload = false }
+                BackHandler(tab == 2 && showAbout) { showAbout = false }
+                BackHandler(tab == 2 && showMapDownload) { showMapDownload = false }
                 BackHandler(showZipExportOptions) { showZipExportOptions = false }
                 BackHandler(tab == 2 && settingsRoute != SettingsRoute.Main) { settingsRoute = SettingsRoute.Main }
-                BackHandler(selectedTag != null) { selectedTagId = null }
-                BackHandler(!showDialog && !showTagPickerForAdd && !showTagPickerForEdit && editingPoint == null && editingTag == null && !showAbout && selectedTag == null && sheetState.currentValue != SheetValue.Expanded) {
+                BackHandler(tab == 1 && selectedTag != null) { selectedTagId = null }
+                BackHandler(!showDialog && !showTagPickerForAdd && !showTagPickerForEdit && editingPoint == null && editingTag == null && when (tab) {
+                    // Only what the current tab shows can take Back first.
+                    0 -> sheetState.currentValue != SheetValue.Expanded
+                    1 -> selectedTag == null
+                    else -> !showAbout && !showMapDownload && !showZipExportOptions && settingsRoute == SettingsRoute.Main
+                }) {
                     showExitDialog = true
                 }
                 // Higher priority than the exit prompt above: Back first collapses an expanded point list.
-                BackHandler(tab == 0 && !showDialog && editingPoint == null && editingTag == null && !showAbout &&
+                BackHandler(tab == 0 && !showDialog && editingPoint == null && editingTag == null &&
                     sheetState.currentValue == SheetValue.Expanded) {
                     scope.launch { sheetState.partialExpand() }
                 }
@@ -907,16 +924,16 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(showDialog, isCountdownPaused, remainingSeconds, pendingTimestamp, addSaveInProgress, pendingManualSaveConfirmation, pendingAddPhotoUri) {
                     if (!showDialog || pendingTimestamp == null) return@LaunchedEffect
                     if (remainingSeconds <= 0) return@LaunchedEffect
-                    if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null)) return@LaunchedEffect
+                    if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) return@LaunchedEffect
                     kotlinx.coroutines.delay(1000L)
-                    if (canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null)) {
+                    if (canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) {
                         remainingSeconds -= 1
                     }
                 }
                 LaunchedEffect(remainingSeconds, showDialog, pendingTimestamp, addSaveInProgress, pendingManualSaveConfirmation, pendingAddPhotoUri, isCountdownPaused) {
                     if (!showDialog || pendingTimestamp == null) return@LaunchedEffect
                     if (remainingSeconds > 0) return@LaunchedEffect
-                    if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null)) return@LaunchedEffect
+                    if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) return@LaunchedEffect
                     val createdAt = pendingTimestamp!!
                     val defaultTitle = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(createdAt))
                     val title = newPointTitle.trim().ifBlank { defaultTitle }
@@ -940,7 +957,8 @@ class MainActivity : AppCompatActivity() {
                     tab = 2
                     settingsRoute = SettingsRoute.Main
                 }
-                val quickTags = remember(tagsState, settingsState.pinnedTagIds, settingsState.recentTagIds) {
+                // Choosing a tag makes it the most recent one; keep the buttons in place while a dialog is open.
+                val quickTags = remember(tagsState, settingsState.pinnedTagIds, showDialog, editingPointId) {
                     val pinned = tagsState.filter { settingsState.pinnedTagIds.contains(it.id) }
                     val recent = settingsState.recentTagIds.mapNotNull { id -> tagsState.firstOrNull { it.id == id } }
                     (pinned + recent).distinctBy { it.id }.take(3)
@@ -1020,6 +1038,8 @@ class MainActivity : AppCompatActivity() {
                             }
                             Toast.makeText(context, message, if (result.missingPhotoCount > 0) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
                         }
+                        FileTaskResult.CsvEncodingUnsupported ->
+                            Toast.makeText(context, context.getString(R.string.toast_import_csv_encoding), Toast.LENGTH_LONG).show()
                         is FileTaskResult.Failed -> Toast.makeText(context, context.getString(
                             if (result.kind == FileTaskKind.CSV_IMPORT) R.string.toast_import_failed else R.string.toast_export_failed
                         ), Toast.LENGTH_SHORT).show()
@@ -1077,8 +1097,11 @@ class MainActivity : AppCompatActivity() {
                             0 -> MapWithListSheet(
                                 points = pointsState,
                                 selectedPointId = selectedPointId,
+                                selectionRequest = selectionRequest,
+                                viewport = mapViewport,
                                 onSelectPoint = { point ->
                                     selectedPointId = point.id
+                                    selectionRequest++
                                     scope.launch {
                                         scaffoldState.bottomSheetState.partialExpand()
                                     }
@@ -1113,6 +1136,7 @@ class MainActivity : AppCompatActivity() {
                                         allPoints = pointsState,
                                         onSelectPoint = { point ->
                                             selectedPointId = point.id
+                                            selectionRequest++
                                             tab = 0
                                         },
                                         onLongPressPoint = { point -> editingPointId = point.id },
@@ -1317,12 +1341,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                LaunchedEffect(showTagPickerForAdd || showTagPickerForEdit) {
-                    if (showTagPickerForAdd || showTagPickerForEdit) {
-                        isCountdownPaused = true
-                    }
-                }
-
                 if (showDialog && pendingTimestamp != null) {
                     val launchAddPhotoCapture = {
                         if (!addSaveInProgress) {
@@ -1349,7 +1367,7 @@ class MainActivity : AppCompatActivity() {
                         title = newPointTitle,
                         note = newPointNote,
                         remainingSeconds = remainingSeconds,
-                        isCountdownPaused = isCountdownPaused || addSaveInProgress || pendingManualSaveConfirmation != null || pendingAddPhotoUri != null,
+                        isCountdownPaused = isCountdownPaused || showTagPickerForAdd || addSaveInProgress || pendingManualSaveConfirmation != null || pendingAddPhotoUri != null,
                         isSaving = addSaveInProgress || pendingAddPhotoUri != null,
                         onTitleChange = { newPointTitle = it },
                         onNoteChange = { newPointNote = it },
@@ -1434,16 +1452,10 @@ class MainActivity : AppCompatActivity() {
                         onDismiss = {
                             showTagPickerForAdd = false
                             showTagPickerForEdit = false
-                            if (showDialog) {
-                                isCountdownPaused = false
-                            }
                         },
                         onConfirm = {
                             showTagPickerForAdd = false
                             showTagPickerForEdit = false
-                            if (showDialog) {
-                                isCountdownPaused = false
-                            }
                         }
                     )
                 }

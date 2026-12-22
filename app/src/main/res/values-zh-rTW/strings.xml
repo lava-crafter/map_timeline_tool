@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">儲存點位和地圖置中需要在使用應用程式時取得你的精確位置。請在應用程式設定中開啟「權限 > 位置」，選擇「僅允許在使用應用程式時」，並開啟「使用精確位置」。</string>
     <string name="about_open_privacy_policy">隱私權政策</string>
     <string name="about_privacy_summary">僅在應用程式或快速新增視窗開啟時使用位置。點位、照片和設定保存在本裝置上，除非你主動匯出或分享。</string>
+    <string name="toast_import_csv_encoding">這個 CSV 不是 UTF-8 編碼。請另存為「CSV UTF-8」後重新匯入。</string>
+    <string name="file_task_running_title">正在處理…</string>
+    <string name="file_task_running_message">較大的備份可能需要幾分鐘。完成前請不要關閉應用程式。</string>
 </resources>

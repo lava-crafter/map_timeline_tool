@@ -17,6 +17,7 @@ limitations under the License.
 package com.lavacrafter.maptimelinetool.ui
 
 import com.lavacrafter.maptimelinetool.data.PointEntity
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sqrt
 import kotlin.math.cos
@@ -60,8 +61,8 @@ internal fun PointEntity.toReadableSensorSummary(): ReadableSensorSummary {
     } else {
         null
     }
-    val pitch = if (accelerometerY != null && accelerometerZ != null) {
-        accelerometerToPitchDegrees(accelerometerY, accelerometerZ)
+    val pitch = if (accelerometerX != null && accelerometerY != null && accelerometerZ != null) {
+        accelerometerToPitchDegrees(accelerometerX, accelerometerY, accelerometerZ)
     } else {
         null
     }
@@ -126,20 +127,27 @@ internal fun deviceAzimuthDegrees(ax: Float, ay: Float, az: Float, mx: Float, my
     val nx = uy * hz - uz * hy
     val ny = uz * hx - ux * hz
     val nz = ux * hy - uy * hx
-    // Pick whichever pointing axis is closer to horizontal: device top (+Y) or back camera (-Z).
+    // Flat devices point with their top edge (+Y), upright ones with the back camera (-Z). Judge that by the
+    // tilt of the screen: in upright landscape the top edge is horizontal too, but points sideways.
     val topEast = hy; val topNorth = ny
     val backEast = -hz; val backNorth = -nz
-    val useTop = topEast * topEast + topNorth * topNorth >= backEast * backEast + backNorth * backNorth
+    val useTop = isScreenFacingUpOrDown(uz)
     val deg = if (useTop) Math.toDegrees(atan2(topEast, topNorth)) else Math.toDegrees(atan2(backEast, backNorth))
     return ((deg.toFloat() % 360f) + 360f) % 360f
 }
 
-internal fun accelerometerToPitchDegrees(y: Float, z: Float): Float {
+/** [screenNormalUp] is the vertical part of the unit vector out of the screen; the limit is 45 degrees. */
+private fun isScreenFacingUpOrDown(screenNormalUp: Double): Boolean = abs(screenNormalUp) >= sqrt(0.5)
+
+internal fun accelerometerToPitchDegrees(x: Float, y: Float, z: Float): Float {
     // Android coordinate system: Y is up towards top of screen, Z is out of screen towards user.
     // When device is flat on table: z ~= 9.8, y ~= 0 (pitch = 0).
     // When device is vertical (portrait): y ~= 9.8, z ~= 0 (pitch = 90).
-    // pitch = atan2(y, z).
-    return Math.toDegrees(atan2(y.toDouble(), z.toDouble())).toFloat().coerceIn(-89f, 89f)
+    // When device is vertical (landscape): |x| ~= 9.8 takes the place of y.
+    val norm = sqrt((x * x + y * y + z * z).toDouble())
+    val landscape = norm > 0.0 && !isScreenFacingUpOrDown(z / norm) && abs(x) > abs(y)
+    val up = if (landscape) abs(x) else y
+    return Math.toDegrees(atan2(up.toDouble(), z.toDouble())).toFloat().coerceIn(-89f, 89f)
 }
 
 internal fun estimateViewDistanceMeters(pitchDegrees: Float): Double {

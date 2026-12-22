@@ -93,6 +93,13 @@ class SettingsViewModel(
         _uiState.update { it.copy(followSystemTheme = enabled) }
     }
 
+    /** Records a language already in effect (chosen in system settings) without applying it again. */
+    fun adoptLanguagePreference(preference: LanguagePreference) {
+        if (preference == _uiState.value.languagePreference) return
+        settingsUseCase.setLanguagePreference(preference.toDomain())
+        _uiState.update { it.copy(languagePreference = preference) }
+    }
+
     fun setLanguagePreference(preference: LanguagePreference) {
         settingsUseCase.setLanguagePreference(preference.toDomain())
         _uiState.update { it.copy(languagePreference = preference) }

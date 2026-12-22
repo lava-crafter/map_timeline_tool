@@ -367,4 +367,7 @@
     <string name="dialog_precise_location_message">Saving a point and centering the map need your precise location while you use the app. In the app settings, open Permissions > Location, choose \"Allow only while using the app\" and turn on \"Use precise location\".</string>
     <string name="about_open_privacy_policy">Privacy policy</string>
     <string name="about_privacy_summary">Location is used only while the app or the Quick Add window is open. Points, photos and settings stay on this device unless you export or share them.</string>
+    <string name="toast_import_csv_encoding">This CSV is not saved as UTF-8. Save it as \"CSV UTF-8\" and import it again.</string>
+    <string name="file_task_running_title">Working…</string>
+    <string name="file_task_running_message">Large backups can take a few minutes. Keep the app open until this finishes.</string>
 </resources>

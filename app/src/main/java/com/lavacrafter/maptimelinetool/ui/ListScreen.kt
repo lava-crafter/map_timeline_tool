@@ -52,7 +52,8 @@ fun ListScreen(
 ) {
     val today by rememberCurrentLocalDay()
     val todayOrderById = remember(points, today) { buildTodayOrder(points, today) }
-    val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
+    // The formatter keeps the zone it was created with.
+    val timeFormat = remember(today.zone) { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     LazyColumn(modifier = modifier.fillMaxSize().padding(8.dp)) {
         items(points) { p ->
             val latLonText = stringResource(R.string.label_lat_lon, p.latitude, p.longitude)

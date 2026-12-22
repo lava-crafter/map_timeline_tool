@@ -74,7 +74,8 @@ class MapTimelineApp : Application() {
             deleteOldSharedBackups(File(filesDir, "shared_backups"))
         }
         val config = Configuration.getInstance()
-        config.userAgentValue = packageName
+        // OpenStreetMap asks apps to identify themselves with a version and a way to reach the project.
+        config.userAgentValue = "$packageName/${BuildConfig.VERSION_NAME} (+https://github.com/muchenjiang/map_timeline_tool)"
         val basePath = File(cacheDir, "osmdroid")
         config.osmdroidBasePath = basePath
         config.osmdroidTileCache = File(basePath, "tiles")

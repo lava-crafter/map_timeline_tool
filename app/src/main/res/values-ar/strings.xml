@@ -272,4 +272,7 @@
     <string name="dialog_precise_location_message">يتطلب حفظ نقطة وتوسيط الخريطة موقعك الدقيق أثناء استخدام التطبيق. في إعدادات التطبيق، افتح الأذونات > الموقع، واختر السماح أثناء استخدام التطبيق فقط، وفعّل استخدام الموقع الدقيق.</string>
     <string name="about_open_privacy_policy">سياسة الخصوصية</string>
     <string name="about_privacy_summary">يُستخدم الموقع فقط أثناء فتح التطبيق أو نافذة الإضافة السريعة. تبقى النقاط والصور والإعدادات على هذا الجهاز ما لم تصدّرها أو تشاركها.</string>
+    <string name="toast_import_csv_encoding">ملف CSV هذا غير محفوظ بترميز UTF-8. احفظه بصيغة \"CSV UTF-8\" ثم استورده مجددًا.</string>
+    <string name="file_task_running_title">جارٍ العمل…</string>
+    <string name="file_task_running_message">قد تستغرق النسخ الاحتياطية الكبيرة بضع دقائق. أبقِ التطبيق مفتوحًا حتى تنتهي العملية.</string>
 </resources>
