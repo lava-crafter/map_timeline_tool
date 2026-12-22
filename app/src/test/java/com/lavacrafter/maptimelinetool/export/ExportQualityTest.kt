@@ -41,6 +41,44 @@ class ExportQualityTest {
         assertEquals(1, CsvImporter.parseOrdinaryCsv(StringReader(withPreamble)).points.size)
     }
 
+    /** Importers up to 0.1.9 parse exactly this pattern and otherwise date the point to the import. */
+    @Test
+    fun `exports keep time_utc readable for old releases and restore the exact millisecond`() {
+        val exact = listOf(point().copy(timestamp = 1_710_000_000_123L), point().copy(timestamp = -1L))
+        val zipped = ByteArrayOutputStream().also { ZipExporter.export(exact, it, { null }) }.toByteArray()
+        val zippedCsv = java.util.zip.ZipInputStream(ByteArrayInputStream(zipped)).use { zip ->
+            generateSequence { zip.nextEntry }.first { it.name == "points.csv" }
+            zip.readBytes().toString(Charsets.UTF_8)
+        }
+        for (csv in listOf(CsvExporter.buildCsv(exact), zippedCsv)) {
+            assertTrue(csv.contains("\"2024-03-09T16:00:00Z\""))
+            assertFalse(csv.contains(".123Z"))
+            assertEquals(exact.map { it.timestamp }, CsvImporter.parseOrdinaryCsv(StringReader(csv)).points.map { it.timestamp })
+        }
+        val restored = ZipImporter.importZip(ByteArrayInputStream(zipped)) { _, _ -> null }
+        assertEquals(exact.map { it.timestamp }, restored.points.map { it.timestamp })
+    }
+
+    @Test
+    fun `hand-edited time_utc wins over the exact column and fractions are still accepted`() {
+        val csv = "name,latitude,longitude,time_utc,timestamp_ms\n" +
+            "edited,1,2,2024-03-09T17:00:00Z,1710000000123\n" +
+            "spreadsheet,1,2,2024-03-09T16:00:00Z,1.71E+12\n" +
+            "fraction,1,2,2024-03-09T16:00:00.456Z,\n"
+        assertEquals(listOf(1_710_003_600_000L, 1_710_000_000_000L, 1_710_000_000_456L),
+            CsvImporter.parseOrdinaryCsv(StringReader(csv)).points.map { it.timestamp })
+    }
+
+    @Test
+    fun `backup beyond what a restore accepts is refused before anything is written`() {
+        val output = ByteArrayOutputStream()
+        val shared = point()
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            ZipExporter.export(List(ZipImportLimits().maxPoints + 1) { shared }, output, { null })
+        }
+        assertEquals(0, output.size())
+    }
+
     @Test(expected = MalformedInputException::class)
     fun `strict reader rejects non utf8 csv instead of importing replacement characters`() {
         val gbk = "name,latitude,longitude\n中文,1,2\n".toByteArray(charset("GBK"))

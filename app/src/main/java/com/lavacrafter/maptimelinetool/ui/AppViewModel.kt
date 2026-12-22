@@ -293,8 +293,11 @@ class AppViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     operationPhotos = com.lavacrafter.maptimelinetool.AndroidPointOperationPhotos(app, graph.pointRepositoryGateway, graph.photoCommitGuard),
                     resolveSaveLocation = { flow -> graph.locationSaveResolver.resolve(flow, 5_000L) },
-                    // Runs while the user types, so a cold GPS start gets more time than a save may take.
-                    resolveDraftLocation = { flow -> graph.locationSaveResolver.resolve(flow, 15_000L) }
+                    // Runs while the user types, so a cold GPS start gets more time than a save may take, and an
+                    // old last-known place is only used once that time is up.
+                    resolveDraftLocation = { flow ->
+                        graph.locationSaveResolver.resolve(flow, 15_000L, fallbackBudgetMs = 2_000L)
+                    }
                 )
             }
         }

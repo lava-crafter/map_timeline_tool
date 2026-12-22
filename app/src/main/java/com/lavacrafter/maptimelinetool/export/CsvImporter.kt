@@ -139,6 +139,8 @@ object CsvImporter {
                 }
                 val fixTime = row.valueOf(indexMap, "location_fix_time_ms")?.trim().orEmpty()
                 require(fixTime.isEmpty() || fixTime.toLongOrNull() != null) { "Invalid location fix time" }
+                val exactTime = row.valueOf(indexMap, CsvExporter.TIMESTAMP_MS_COLUMN)?.trim().orEmpty()
+                require(exactTime.isEmpty() || exactTime.toLongOrNull() != null) { "Invalid exact point timestamp" }
             }
             val lat = row.valueOf(indexMap, "latitude")?.toDoubleOrNull()
             val lon = row.valueOf(indexMap, "longitude")?.toDoubleOrNull()
@@ -147,7 +149,11 @@ object CsvImporter {
                 onSkippedRow(rowNumber, SkipReason.INVALID_COORDINATES)
                 continue
             }
-            val timestamp = parseTimestamp(row.valueOf(indexMap, "time_utc"), timestampFormats)
+            val timestamp = parseTimestamp(row.valueOf(indexMap, "time_utc"), timestampFormats)?.let { time ->
+                // Adds the milliseconds that time_utc lacks. If the two disagree, time_utc was edited by hand.
+                row.valueOf(indexMap, CsvExporter.TIMESTAMP_MS_COLUMN).toFiniteLongOrNull()
+                    ?.takeIf { Math.floorDiv(it, 1000L) * 1000L == time } ?: time
+            }
             if (timestamp == null) {
                 if (strictRows) throw IllegalArgumentException("Invalid point timestamp in CSV")
                 onSkippedRow(rowNumber, SkipReason.INVALID_TIMESTAMP)

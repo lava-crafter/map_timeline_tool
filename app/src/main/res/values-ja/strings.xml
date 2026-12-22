@@ -122,7 +122,7 @@
     <string name="settings_help_map_operations">自動保存までの待ち時間、ズームボタンの表示タイミング、マーカーの大きさを設定します。挙動を理解したら完了を押してください。</string>
     <string name="settings_photo_compression_title">写真圧縮</string>
     <string name="settings_photo_compression_desc">写真の既定の圧縮動作を設定します。</string>
-    <string name="settings_help_photo_compression">写真を無圧縮にするか、既定で圧縮するかを選択します。圧縮モードでは形式と品質を選べます。</string>
+    <string name="settings_help_photo_compression">写真を無圧縮にするか、既定で圧縮するかを選択します。圧縮モードでは形式と品質を選べます。圧縮した写真は長辺が最大 2048 ピクセルに縮小され、元の写真は残りません。</string>
     <string name="settings_cache_title">地図キャッシュ</string>
     <string name="settings_cache_desc">地図のタイルソースとキャッシュ方針を選択します。</string>
     <string name="settings_help_cache">上流のタイルソースと、アプリがどれだけ積極的にタイルを保持するかを設定します。キャッシュを消去すると、以前ダウンロードしたエリアを含むすべての保存済みタイルが削除されます。</string>
@@ -137,7 +137,7 @@
     <string name="settings_download_thread_count_label">ダウンロードスレッド数: %1$d</string>
     <string name="settings_experimental_label">（実験的）</string>
     <string name="settings_project_label">プロジェクト</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">オープンソースプロジェクト</string>
     <string name="settings_about">このアプリについて</string>
     <string name="settings_default_tags_title">既定タグ</string>

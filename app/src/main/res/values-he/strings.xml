@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">הגדר כמה זמן נקודה בתור ממתינה לפני שמירה אוטומטית, מתי בקרות הזום מוצגות ואיזה גודל צריכים להיות הסמנים. הקש סיום כשההתנהגות ברורה.</string>
     <string name="settings_photo_compression_title">דחיסת תמונות</string>
     <string name="settings_photo_compression_desc">הגדר את התנהגות דחיסת התמונות כברירת מחדל.</string>
-    <string name="settings_help_photo_compression">בחר אם התמונות שומרות על האיכות המקורית או נדחסות כברירת מחדל. במצב דחוס אפשר לבחור פורמט ואיכות.</string>
+    <string name="settings_help_photo_compression">בחר אם התמונות שומרות על האיכות המקורית או נדחסות כברירת מחדל. במצב דחוס אפשר לבחור פורמט ואיכות. תמונות דחוסות מוקטנות ל-2048 פיקסלים לכל היותר בצלע הארוכה, והמקור אינו נשמר.</string>
     <string name="settings_cache_title">מטמון מפה</string>
     <string name="settings_cache_desc">בחר מקור אריחים ומדיניות מטמון למפה.</string>
     <string name="settings_help_cache">בחר את מקור האריחים ואת מידת השמירה של אריחים. ניקוי המטמון מסיר את כל האריחים השמורים, כולל אזורים שהורדו בעבר.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">חוטי הורדה: %1$d</string>
     <string name="settings_experimental_label">(ניסיוני)</string>
     <string name="settings_project_label">פרויקט</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">פרויקטים בקוד פתוח</string>
     <string name="settings_about">אודות</string>
     <string name="settings_default_tags_title">תגיות ברירת מחדל</string>

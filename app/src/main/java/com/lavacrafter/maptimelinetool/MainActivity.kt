@@ -859,10 +859,16 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                val declineSaveLocation: (String) -> Unit = { id ->
+                    pointWrites.dismissConfirmation(id)
+                    isCountdownPaused = true
+                    // Otherwise the typing effect resumes the countdown after a recreation, and auto-save would
+                    // take the very location the user just declined.
+                    lastTypingTime = null
+                }
                 BackHandler(pendingManualSaveConfirmation != null) {
                     if (!addSaveInProgress) {
-                        pendingManualSaveConfirmation?.let { pointWrites.dismissConfirmation(it.id) }
-                        isCountdownPaused = true
+                        pendingManualSaveConfirmation?.let { declineSaveLocation(it.id) }
                     }
                 }
                 BackHandler(showTagPickerForEdit) { showTagPickerForEdit = false }
@@ -921,18 +927,18 @@ class MainActivity : AppCompatActivity() {
                         isCountdownPaused = false
                     }
                 }
-                LaunchedEffect(showDialog, isCountdownPaused, remainingSeconds, pendingTimestamp, addSaveInProgress, pendingManualSaveConfirmation, pendingAddPhotoUri) {
-                    if (!showDialog || pendingTimestamp == null) return@LaunchedEffect
-                    if (remainingSeconds <= 0) return@LaunchedEffect
-                    if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) return@LaunchedEffect
+                // The gate itself is the key: whatever closes it stops the countdown, and reopening it resumes.
+                val autoSaveAllowed = canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)
+                LaunchedEffect(autoSaveAllowed, remainingSeconds, pendingTimestamp) {
+                    if (!autoSaveAllowed || remainingSeconds <= 0) return@LaunchedEffect
                     kotlinx.coroutines.delay(1000L)
+                    // State may have changed since the last composition.
                     if (canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) {
                         remainingSeconds -= 1
                     }
                 }
-                LaunchedEffect(remainingSeconds, showDialog, pendingTimestamp, addSaveInProgress, pendingManualSaveConfirmation, pendingAddPhotoUri, isCountdownPaused) {
-                    if (!showDialog || pendingTimestamp == null) return@LaunchedEffect
-                    if (remainingSeconds > 0) return@LaunchedEffect
+                LaunchedEffect(autoSaveAllowed, remainingSeconds, pendingTimestamp) {
+                    if (!autoSaveAllowed || remainingSeconds > 0) return@LaunchedEffect
                     if (!canAdvanceAutoSave(showDialog, pendingTimestamp, isCountdownPaused, pointWriteState, pendingAddPhotoUri != null, showTagPickerForAdd)) return@LaunchedEffect
                     val createdAt = pendingTimestamp!!
                     val defaultTitle = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(createdAt))
@@ -1406,8 +1412,7 @@ class MainActivity : AppCompatActivity() {
                     AlertDialog(
                         onDismissRequest = {
                             if (!addSaveInProgress) {
-                                pointWrites.dismissConfirmation(confirmation.id)
-                                isCountdownPaused = true
+                                declineSaveLocation(confirmation.id)
                             }
                         },
                         title = { Text(stringResource(R.string.dialog_location_confirmation_title)) },
@@ -1436,7 +1441,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { pointWrites.dismissConfirmation(confirmation.id); isCountdownPaused = true }, enabled = !addSaveInProgress) {
+                            TextButton(onClick = { declineSaveLocation(confirmation.id) }, enabled = !addSaveInProgress) {
                                 Text(stringResource(R.string.action_cancel))
                             }
                         }

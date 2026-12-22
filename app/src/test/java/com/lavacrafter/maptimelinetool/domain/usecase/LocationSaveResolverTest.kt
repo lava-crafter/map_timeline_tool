@@ -100,6 +100,23 @@ class LocationSaveResolverTest {
         assertEquals(LocationSaveQuality.PRECISE_FRESH, decision.quality)
     }
 
+    @Test
+    fun resolve_keepsLocatingUntilTheSmallFallbackBudgetIsLeft() = runBlocking {
+        val budgets = mutableListOf<Long>()
+        val provider = object : LocationProvider {
+            override fun getLastKnownLocation(): GeoPoint? = null
+            override suspend fun getPreciseLocation(timeoutMs: Long): GeoPoint? { budgets += timeoutMs; return null }
+            override suspend fun getFreshLocation(timeoutMs: Long): GeoPoint? = null
+            override suspend fun getBestEffortLocation(timeoutMs: Long): GeoPoint? = null
+        }
+
+        LocationSaveResolver(provider).resolve(LocationSaveFlow.MANUAL_ADD, 60_000L, fallbackBudgetMs = 2_000L)
+        LocationSaveResolver(provider).resolve(LocationSaveFlow.MANUAL_ADD, 60_000L)
+
+        assertEquals(58_000.0, budgets[0].toDouble(), 1_000.0)
+        assertEquals(36_000.0, budgets[1].toDouble(), 1_000.0)
+    }
+
     private class FakeLocationProvider(
         private val preciseLocation: GeoPoint? = null,
         private val bestEffortLocation: GeoPoint? = null

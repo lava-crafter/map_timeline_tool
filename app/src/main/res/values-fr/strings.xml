@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">Définissez combien de temps un point en file d’attente attend avant l’enregistrement automatique, quand les contrôles de zoom apparaissent et la taille des marqueurs. Touchez Terminé quand vous avez compris le comportement.</string>
     <string name="settings_photo_compression_title">Compression photo</string>
     <string name="settings_photo_compression_desc">Configurez le comportement de compression photo par défaut.</string>
-    <string name="settings_help_photo_compression">Choisissez si les photos gardent leur qualité d’origine ou sont compressées par défaut. En mode compressé, choisissez le format et la qualité.</string>
+    <string name="settings_help_photo_compression">Choisissez si les photos gardent leur qualité d’origine ou sont compressées par défaut. En mode compressé, choisissez le format et la qualité. Les photos compressées sont réduites à 2048 pixels au maximum sur le grand côté et l’original n’est pas conservé.</string>
     <string name="settings_cache_title">Cache de la carte</string>
     <string name="settings_cache_desc">Choisissez une source de tuiles et une politique de cache pour la carte.</string>
     <string name="settings_help_cache">Sélectionnez la source de tuiles en amont et la manière dont l’application conserve les tuiles. Vider le cache supprime toutes les tuiles enregistrées, y compris les zones déjà téléchargées.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">Threads de téléchargement : %1$d</string>
     <string name="settings_experimental_label">(expérimental)</string>
     <string name="settings_project_label">Projet</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">Projets open source</string>
     <string name="settings_about">À propos</string>
     <string name="settings_default_tags_title">Balises par défaut</string>

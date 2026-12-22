@@ -75,7 +75,7 @@ class MapTimelineApp : Application() {
         }
         val config = Configuration.getInstance()
         // OpenStreetMap asks apps to identify themselves with a version and a way to reach the project.
-        config.userAgentValue = "$packageName/${BuildConfig.VERSION_NAME} (+https://github.com/muchenjiang/map_timeline_tool)"
+        config.userAgentValue = "$packageName/${BuildConfig.VERSION_NAME} (+https://github.com/lava-crafter/map_timeline_tool)"
         val basePath = File(cacheDir, "osmdroid")
         config.osmdroidBasePath = basePath
         config.osmdroidTileCache = File(basePath, "tiles")

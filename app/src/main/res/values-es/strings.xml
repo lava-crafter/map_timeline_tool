@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">Define cuánto espera un punto en cola antes de guardarse automáticamente, cuándo aparecen los controles de zoom y qué tamaño deben tener los marcadores. Pulsa Hecho cuando entiendas el comportamiento.</string>
     <string name="settings_photo_compression_title">Compresión de fotos</string>
     <string name="settings_photo_compression_desc">Configura el comportamiento predeterminado de compresión de fotos.</string>
-    <string name="settings_help_photo_compression">Elige si las fotos conservan su calidad original o se comprimen de forma predeterminada. En modo comprimido, elige el formato y la calidad.</string>
+    <string name="settings_help_photo_compression">Elige si las fotos conservan su calidad original o se comprimen de forma predeterminada. En modo comprimido, elige el formato y la calidad. Las fotos comprimidas se reducen a un máximo de 2048 píxeles en el lado largo y no se conserva el original.</string>
     <string name="settings_cache_title">Caché del mapa</string>
     <string name="settings_cache_desc">Elige una fuente de mosaicos y una política de caché para el mapa.</string>
     <string name="settings_help_cache">Selecciona la fuente de mosaicos de origen y con qué agresividad la app conserva los mosaicos. Borrar la caché elimina todos los mosaicos guardados, incluidas las zonas descargadas anteriormente.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">Hilos de descarga: %1$d</string>
     <string name="settings_experimental_label">(experimental)</string>
     <string name="settings_project_label">Proyecto</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">Proyectos de código abierto</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_default_tags_title">Etiquetas predeterminadas</string>

@@ -18,6 +18,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -72,7 +74,8 @@ class PointWriteOperations(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val saveConfirmation: (PointWriteState.ConfirmLocation?) -> Unit = {},
     initialConfirmation: PointWriteState.ConfirmLocation? = null,
-    private val resolveDraftLocation: suspend (LocationSaveFlow) -> LocationSaveDecision = resolveLocation
+    private val resolveDraftLocation: suspend (LocationSaveFlow) -> LocationSaveDecision = resolveLocation,
+    private val draftFixWaitMs: Long = DRAFT_FIX_WAIT_MS
 ) {
     private class LocatedDraft(val decision: LocationSaveDecision, val acquiredAtMs: Long)
     private class DraftFix(val eventTimeMs: Long, val located: Deferred<LocatedDraft?>)
@@ -102,10 +105,27 @@ class PointWriteOperations(
         })
     }
 
-    private suspend fun resolveForDraft(eventTimeMs: Long, flow: LocationSaveFlow): LocationSaveDecision {
-        val located = draftFix?.takeIf { it.eventTimeMs == eventTimeMs }?.let { draft ->
-            withTimeoutOrNull(DRAFT_FIX_WAIT_MS) { draft.located.await() }.also { if (it == null) draft.located.cancel() }
+    private fun stopLocatingDraft(eventTimeMs: Long) {
+        draftFix?.takeIf { it.eventTimeMs == eventTimeMs }?.let {
+            it.located.cancel()
+            draftFix = null
         }
+    }
+
+    /** Leaves a slow draft fix running: if this save fails, a retry can still use the place of the event. */
+    private suspend fun awaitDraftFix(eventTimeMs: Long): LocatedDraft? {
+        val draft = draftFix?.takeIf { it.eventTimeMs == eventTimeMs } ?: return null
+        return try {
+            withTimeoutOrNull(draftFixWaitMs) { draft.located.await() }
+        } catch (cancelled: CancellationException) {
+            // Only the draft fix was cancelled, unless this save was too.
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+    private suspend fun resolveForDraft(eventTimeMs: Long, flow: LocationSaveFlow): LocationSaveDecision {
+        val located = awaitDraftFix(eventTimeMs)
         val policy = LocationSavePolicy()
         val atEvent = located?.let {
             val precise = it.decision.quality == LocationSaveQuality.PRECISE_FRESH
@@ -204,6 +224,7 @@ class PointWriteOperations(
                     // duplicating. A point that merely shares the millisecond (restored or imported) is not it.
                     repository.findByTimestamp(request.eventTimeMs)?.takeIf { it.title == draftTitle(request) &&
                         it.note == sanitizePointNote(request.note.trim()) }?.let { existing ->
+                        stopLocatingDraft(request.eventTimeMs)
                         withContext(NonCancellable) { photos.deleteUnlessReferenced(request.photoPath) }
                         mutableState.value = PointWriteState.Success(id, request, quality = null, pointId = existing.id)
                         return
@@ -265,6 +286,7 @@ class PointWriteOperations(
                 }
             }
         }
+        if (committed && request is PointWriteRequest.Add) stopLocatingDraft(request.eventTimeMs)
         if (committed) mutableState.value = PointWriteState.Success(id, request, quality, pointId)
         else mutableState.value = PointWriteState.Failure(id, request,
             failure ?: IllegalStateException("Point write did not commit"), unavailable)

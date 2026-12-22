@@ -85,11 +85,11 @@ data class BackupManifest(
     }
 }
 
-/** Bounded input budgets, not an arbitrary point-count limit. */
+/** Bounded input budgets, not an arbitrary point-count limit. [ZipExporter] refuses to write past these counts. */
 data class ZipImportLimits(
-    val maxEntries: Int = 20_000,
-    val maxPhotos: Int = 10_000,
-    val maxPoints: Int = 100_000,
+    val maxEntries: Int = 220_000,
+    val maxPhotos: Int = 200_000,
+    val maxPoints: Int = 500_000,
     val maxTags: Int = 50_000,
     val maxRelations: Int = 1_000_000,
     val maxUnrecognizedEntries: Int = 1_024,

@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">設定待處理打點多久後自動儲存、縮放控制何時顯示，以及標記大小。了解行為後可按完成。</string>
     <string name="settings_photo_compression_title">照片壓縮</string>
     <string name="settings_photo_compression_desc">設定照片預設壓縮行為。</string>
-    <string name="settings_help_photo_compression">可選擇照片是否保留原始品質或預設壓縮。壓縮模式下可選格式與品質。</string>
+    <string name="settings_help_photo_compression">可選擇照片是否保留原始品質或預設壓縮。壓縮模式下可選格式與品質。壓縮後照片長邊最多 2048 像素，且不保留原圖。</string>
     <string name="settings_cache_title">地圖快取</string>
     <string name="settings_cache_desc">選擇地圖瓦片來源與快取策略。</string>
     <string name="settings_help_cache">選擇上游瓦片來源以及 App 保留瓦片的積極程度。清除快取會移除所有已儲存的瓦片，包括先前下載的區域。</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">下載執行緒：%1$d</string>
     <string name="settings_experimental_label">（實驗性）</string>
     <string name="settings_project_label">專案</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">開源專案</string>
     <string name="settings_about">關於</string>
     <string name="settings_default_tags_title">預設標籤</string>

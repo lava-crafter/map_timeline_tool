@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">Укажите, сколько ждёт точка в очереди до автосохранения, когда показываются кнопки масштаба и каким должен быть размер маркеров. Нажмите Готово, когда поймёте поведение.</string>
     <string name="settings_photo_compression_title">Сжатие фото</string>
     <string name="settings_photo_compression_desc">Настройте поведение сжатия фото по умолчанию.</string>
-    <string name="settings_help_photo_compression">Выберите, сохраняют ли фото исходное качество или сжимаются по умолчанию. В режиме сжатия можно выбрать формат и качество.</string>
+    <string name="settings_help_photo_compression">Выберите, сохраняют ли фото исходное качество или сжимаются по умолчанию. В режиме сжатия можно выбрать формат и качество. Сжатые фото уменьшаются до 2048 пикселей по длинной стороне, оригинал не сохраняется.</string>
     <string name="settings_cache_title">Кэш карты</string>
     <string name="settings_cache_desc">Выберите источник тайлов и политику кэша для карты.</string>
     <string name="settings_help_cache">Выберите источник тайлов и то, насколько активно приложение сохраняет тайлы. Очистка кэша удаляет все сохранённые тайлы, включая ранее загруженные области.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">Потоков загрузки: %1$d</string>
     <string name="settings_experimental_label">(экспериментально)</string>
     <string name="settings_project_label">Проект</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">Проекты с открытым исходным кодом</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_default_tags_title">Теги по умолчанию</string>

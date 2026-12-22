@@ -83,13 +83,18 @@ class QuickAddActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // This window may start the process, before MainActivity could apply the in-app language.
         syncLanguagePreferenceAtStart(appGraph().settingsManagementUseCase.getLanguagePreference().toUi())
-        // The screen timeout may be shorter than a cold GPS start, and a dark screen would cancel the request.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (savedInstanceState != null) viewModel.recover()
 
         // Not a composition effect: those pause while the window is stopped.
         lifecycleScope.launch {
             viewModel.state.collectLatest { state ->
+                // The screen timeout may be shorter than a cold GPS start, and a dark screen would cancel the
+                // request. A finished request must let it turn off: a failed window stays open.
+                if (state == QuickAddState.Locating || state == QuickAddState.Saving) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
                 if (state is QuickAddState.Saved) {
                     if (savedInstanceState == null) vibrateOnce(this@QuickAddActivity)
                     delay(CLOSE_AFTER_SAVE_MS)

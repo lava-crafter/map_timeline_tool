@@ -27,6 +27,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 object CsvExporter {
+    /**
+     * The exact event time. time_utc must stay in whole seconds: importers up to 0.1.9 cannot parse fractions
+     * and silently use the time of the import instead.
+     */
+    const val TIMESTAMP_MS_COLUMN = "timestamp_ms"
+
     val headers: List<String> = listOf(
         "name",
         "description",
@@ -51,7 +57,8 @@ object CsvExporter {
         "photo_rel_path",
         "photo_mime",
         "photo_size_bytes",
-        "photo_sha256"
+        "photo_sha256",
+        TIMESTAMP_MS_COLUMN
     )
 
     fun buildCsv(points: List<Point>): String {
@@ -91,7 +98,7 @@ object CsvExporter {
         writer: Writer,
         photoRelPathResolver: (Point) -> String? = { null }
     ) {
-        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         writeRow(writer, headers + CsvTextEncoding.column)
@@ -122,6 +129,7 @@ object CsvExporter {
                 "",
                 "",
                 "",
+                p.timestamp.toString(),
                 CsvTextEncoding.version
             )
             writeRow(writer, values)

@@ -47,6 +47,21 @@ class ZipRestorePreflightTest {
         }
     }
 
+    /** macOS and Windows add these when the user looks into the folder and zips it again. */
+    @Test fun systemFilesInThePhotosFolderDoNotRejectTheBackup() {
+        val photoCsv = "name,description,latitude,longitude,time_utc,photo_rel_path,photo_size_bytes,photo_sha256\n" +
+            "P,,10,20,2024-01-01T00:00:00Z,photos/a.jpg,5,277089d91c0bdf4f2e6862ba7e4a07605119431f5d13f726dd352b06f1b206a9\n"
+        val photoManifest = """{"backup_version":2,"sections":{"points":true,"photos":true},"counts":{"points":1,"photos":1}}"""
+        val data = listOf("points.csv" to photoCsv, "photos/a.jpg" to "bytes", "photos/.DS_Store" to "x",
+            "photos/._a.jpg" to "x", "photos/Thumbs.db" to "x", "photos/desktop.ini" to "x")
+        for (entries in listOf(data, listOf("backup_manifest.json" to photoManifest) + data)) {
+            val restored = restore(zip(entries))
+            assertEquals(1, restored.importedPhotoCount)
+            assertEquals("saved.jpg", restored.points.single().photoPath)
+        }
+        assertThrows(IllegalArgumentException::class.java) { restore(zip(data + ("photos/other.jpg" to "x"))) }
+    }
+
     @Test fun legacyGeoJsonPhotoReferencesAreResolvedExactlyOnce() {
         val geoJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[20,10]},"properties":{"name":"P","timestamp_ms":1710000000000,"photo_rel_path":"photos/a.jpg"}}]}"""
         val restored = restore(zip(listOf("points.geojson" to geoJson, "photos/a.jpg" to "bytes")))

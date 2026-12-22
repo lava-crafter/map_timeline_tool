@@ -36,4 +36,4 @@ The app is not directed at children.
 
 ## Changes and contact
 
-Changes to this policy are published on this page. For questions, open an issue at https://github.com/muchenjiang/map_timeline_tool/issues or use the developer contact on the app's Google Play page.
+Changes to this policy are published on this page. For questions, open an issue at https://github.com/lava-crafter/map_timeline_tool/issues or use the developer contact on the app's Google Play page.

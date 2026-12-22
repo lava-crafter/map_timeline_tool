@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">حدد مدة انتظار النقطة في القائمة قبل الحفظ التلقائي، ومتى تظهر أزرار التكبير، وحجم العلامات. اضغط تم عندما تفهم السلوك.</string>
     <string name="settings_photo_compression_title">ضغط الصور</string>
     <string name="settings_photo_compression_desc">اضبط سلوك ضغط الصور الافتراضي.</string>
-    <string name="settings_help_photo_compression">اختر ما إذا كانت الصور تحتفظ بالجودة الأصلية أو تضغط افتراضيًا. في وضع الضغط، اختر الصيغة والجودة.</string>
+    <string name="settings_help_photo_compression">اختر ما إذا كانت الصور تحتفظ بالجودة الأصلية أو تضغط افتراضيًا. في وضع الضغط، اختر الصيغة والجودة. تُصغَّر الصور المضغوطة إلى 2048 بكسل كحد أقصى للضلع الأطول ولا يُحتفظ بالأصل.</string>
     <string name="settings_cache_title">ذاكرة الخريطة المؤقتة</string>
     <string name="settings_cache_desc">اختر مصدر البلاطات وسياسة التخزين المؤقت للخريطة.</string>
     <string name="settings_help_cache">حدد مصدر البلاطات وكيف يحتفظ التطبيق بالبلاطات. مسح الذاكرة المؤقتة يزيل جميع البلاطات المخزنة، بما فيها المناطق المحمّلة سابقًا.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">خيوط التنزيل: %1$d</string>
     <string name="settings_experimental_label">(تجريبي)</string>
     <string name="settings_project_label">المشروع</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">مشاريع مفتوحة المصدر</string>
     <string name="settings_about">حول</string>
     <string name="settings_default_tags_title">الوسوم الافتراضية</string>

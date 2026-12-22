@@ -80,10 +80,11 @@ class Phase2WriteRecreationTest {
             override suspend fun getFreshLocation(timeoutMs: Long) = location
             override suspend fun getBestEffortLocation(timeoutMs: Long) = location
         }
+        var decision = LocationSaveDecision(LocationSaveQuality.PRECISE_FRESH, location, true, false)
         val vm = AppViewModel(app, repo, PointWriteUseCase(repo, object : SensorSnapshotPort {
             override suspend fun readSnapshot() = PointSensorSnapshot()
         }, {}), TagManagementUseCase(repo), provider, SavedStateHandle(), photos,
-            { LocationSaveDecision(LocationSaveQuality.PRECISE_FRESH, location, true, false) })
+            { decision })
         init {
             compose.activityRule.scenario.onActivity { activity ->
                 activity.viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:${AppViewModel::class.java.name}", vm)
@@ -167,6 +168,42 @@ class Phase2WriteRecreationTest {
             compose.waitUntil(10_000) { f.vm.pointWrites!!.state.value == PointWriteState.Idle }
             compose.onNodeWithText(label(R.string.dialog_title_new_point)).assertDoesNotExist()
             assertEquals(1, runBlocking { f.repo.getAll().size })
+        } finally { f.close() }
+    }
+
+    private fun countdownShown(id: Int) =
+        compose.onAllNodesWithText(app.getString(id, 0).substringBefore("0"), substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun countdownResumesAfterTheTagPickerWasOpenForAWhile() {
+        val f = Fixture()
+        try {
+            f.release.complete(Unit)
+            compose.onNodeWithText(label(R.string.action_add_point)).performClick()
+            compose.onNodeWithText(label(R.string.label_more_tags)).performScrollTo().performClick()
+            compose.mainClock.advanceTimeBy(5_000)
+            compose.onNodeWithText(label(R.string.action_done)).performClick()
+            assertTrue(runBlocking { f.repo.getAll().isEmpty() })
+            compose.mainClock.advanceTimeBy(60_000)
+            compose.waitUntil(10_000) { runBlocking { f.repo.getAll().size == 1 } }
+        } finally { f.close() }
+    }
+
+    @Test fun declinedLocationIsNotAutoSavedAfterRecreation() {
+        val f = Fixture()
+        try {
+            f.release.complete(Unit)
+            f.decision = LocationSaveDecision(LocationSaveQuality.FRESH_BUT_LOW_ACCURACY, f.location, true, true)
+            openDraft("declined location")
+            compose.onNodeWithText(label(R.string.action_save)).performClick()
+            val title = label(R.string.dialog_location_confirmation_title)
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(label(R.string.action_cancel)) and hasAnyAncestor(isDialog() and hasAnyDescendant(hasText(title))))
+                .performClick()
+            recreate()
+            compose.mainClock.advanceTimeBy(60_000)
+            compose.waitForIdle()
+            assertTrue(countdownShown(R.string.label_auto_save_paused))
+            assertTrue(runBlocking { f.repo.getAll().isEmpty() })
         } finally { f.close() }
     }
 

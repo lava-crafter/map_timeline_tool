@@ -129,6 +129,40 @@ class PointWriteOperationsTest {
         assertEquals(50.0, repo.rows.single().latitude, 0.0)
     }
 
+    @Test fun `retry works after a save gave up on a slow draft fix`() = runBlocking {
+        val repo = OperationRepo(); val slowFix = CompletableDeferred<LocationSaveDecision>()
+        var current = unavailable
+        val operations = PointWriteOperations(this, repo, writer(repo), { current }, OperationPhotos(),
+            nowMs = { event + 3_000 }, resolveDraftLocation = { slowFix.await() }, draftFixWaitMs = 20)
+        operations.locateDraft(event)
+        operations.submit(request())
+        val failure = operations.terminal() as PointWriteState.Failure
+        assertTrue(failure.locationUnavailable); assertFalse(failure.error is CancellationException)
+        operations.acknowledge(failure.id)
+
+        current = precise(place)
+        operations.submit(request())
+        assertTrue(operations.terminal() is PointWriteState.Success)
+        assertEquals(10.0, repo.rows.single().latitude, 0.0)
+        // Saving also stops the draft fix; otherwise this test would never finish.
+    }
+
+    @Test fun `draft fix that arrives after a failed save is used by the late retry`() = runBlocking {
+        val repo = OperationRepo(); val slowFix = CompletableDeferred<LocationSaveDecision>()
+        var now = event + 3_000; var current = unavailable
+        val operations = PointWriteOperations(this, repo, writer(repo), { current }, OperationPhotos(),
+            nowMs = { now }, resolveDraftLocation = { slowFix.await() }, draftFixWaitMs = 20)
+        operations.locateDraft(event)
+        operations.submit(request())
+        operations.acknowledge((operations.terminal() as PointWriteState.Failure).id)
+        slowFix.complete(precise(place)); yield()
+
+        now = event + 3_600_000; current = precise(elsewhere)
+        operations.submit(request())
+        assertTrue(operations.terminal() is PointWriteState.Success)
+        assertEquals(10.0, repo.rows.single().latitude, 0.0)
+    }
+
     @Test fun `prompt save prefers the more accurate fix and falls back to the draft fix`() = runBlocking {
         val rough = precise(place.copy(accuracyMeters = 80f))
         for ((current, expected) in listOf(precise(place.copy(latitude = 11.0)) to 11.0, unavailable to 10.0)) {

@@ -69,7 +69,7 @@ object ZipExporter {
         require(options.includePoints || !options.includePhotos) {
             "Photos cannot be exported without the points section"
         }
-        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val includeTagsInArchive = options.includePoints && options.includeTags
@@ -84,6 +84,16 @@ object ZipExporter {
                 photoEntries = photoEntries,
                 includePhotos = options.includePhotos
             )
+        }
+
+        // Never hand out a backup that the importer would refuse to restore.
+        val limits = ZipImportLimits()
+        val relationCount = if (!includeTagsInArchive) 0L else points.sumOf { point ->
+            pointTagIdsByPointId[point.id].orEmpty().count { it in exportedTagIds }.toLong()
+        }
+        check(points.size <= limits.maxPoints && photoEntries.size <= limits.maxPhotos &&
+            exportedTags.size <= limits.maxTags && relationCount <= limits.maxRelations) {
+            "Too much data for one backup"
         }
 
         ZipOutputStream(outputStream.buffered()).use { zip ->
@@ -148,7 +158,8 @@ object ZipExporter {
                             meta.relPath.orEmpty(),
                             meta.mime.orEmpty(),
                             meta.sizeBytes?.toString().orEmpty(),
-                            meta.sha256.orEmpty()
+                            meta.sha256.orEmpty(),
+                            point.timestamp.toString()
                         )
                     )
                 }

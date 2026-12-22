@@ -29,20 +29,27 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 private const val POINT_PHOTO_DIR_NAME = "point_photos"
-internal const val MAX_WORKING_PHOTO_SIDE = 2048
-internal const val MAX_WORKING_PHOTO_PIXELS = 4_194_304L
+/** Longest side of a compressed photo. The setting's help text states this number. */
+internal const val MAX_COMPRESSED_PHOTO_SIDE = 2048
 
+/**
+ * The largest power of two that still decodes at least [MAX_COMPRESSED_PHOTO_SIDE], so the exact size is reached by
+ * scaling down and no photo loses more than it has to. The decoded side stays below twice that limit.
+ */
 internal fun photoDecodeSampleSize(width: Int, height: Int): Int {
     require(width > 0 && height > 0) { "Invalid photo dimensions" }
+    val longSide = maxOf(width, height)
     var sampleSize = 1
-    fun sampled(dimension: Int): Long = (dimension.toLong() + sampleSize - 1) / sampleSize
-    while (sampled(width) > MAX_WORKING_PHOTO_SIDE ||
-        sampled(height) > MAX_WORKING_PHOTO_SIDE ||
-        sampled(width) * sampled(height) > MAX_WORKING_PHOTO_PIXELS) {
-        check(sampleSize <= Int.MAX_VALUE / 2) { "Photo dimensions are too large" }
-        sampleSize *= 2
-    }
+    while (longSide / sampleSize / 2 >= MAX_COMPRESSED_PHOTO_SIDE) sampleSize *= 2
     return sampleSize
+}
+
+/** Width and height with the long side capped at [MAX_COMPRESSED_PHOTO_SIDE]; smaller photos keep their size. */
+internal fun compressedPhotoSize(width: Int, height: Int): Pair<Int, Int> {
+    val longSide = maxOf(width, height)
+    if (longSide <= MAX_COMPRESSED_PHOTO_SIDE) return width to height
+    fun scaled(side: Int) = Math.round(side.toDouble() * MAX_COMPRESSED_PHOTO_SIDE / longSide).toInt().coerceAtLeast(1)
+    return scaled(width) to scaled(height)
 }
 
 data class PhotoPersistOptions(
@@ -153,7 +160,7 @@ suspend fun preparePhotoForPersist(
             BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext keepOriginal
             val sampleSize = photoDecodeSampleSize(bounds.outWidth, bounds.outHeight)
-            val bitmap = BitmapFactory.decodeFile(
+            val decoded = BitmapFactory.decodeFile(
                 sourceFile.absolutePath,
                 BitmapFactory.Options().apply {
                     inSampleSize = sampleSize
@@ -161,13 +168,12 @@ suspend fun preparePhotoForPersist(
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 }
             ) ?: return@withContext keepOriginal
+            var bitmap = decoded
             var corrected: Bitmap? = null
             try {
-                require(bitmap.width <= MAX_WORKING_PHOTO_SIDE &&
-                    bitmap.height <= MAX_WORKING_PHOTO_SIDE &&
-                    bitmap.width.toLong() * bitmap.height <= MAX_WORKING_PHOTO_PIXELS) {
-                    "Decoded photo exceeds working bitmap budget"
-                }
+                val (width, height) = compressedPhotoSize(decoded.width, decoded.height)
+                bitmap = Bitmap.createScaledBitmap(decoded, width, height, true)
+                if (bitmap !== decoded) decoded.recycle()
                 val orientation = runCatching {
                     ExifInterface(sourceFile.absolutePath).getAttributeInt(
                         ExifInterface.TAG_ORIENTATION,

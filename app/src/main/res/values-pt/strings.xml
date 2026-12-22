@@ -123,7 +123,7 @@
     <string name="settings_help_map_operations">Defina quanto tempo um ponto enfileirado espera antes de ser salvo automaticamente, quando os controles de zoom aparecem e quão grandes os marcadores devem ser. Toque em Concluído quando entender o comportamento.</string>
     <string name="settings_photo_compression_title">Compressão de fotos</string>
     <string name="settings_photo_compression_desc">Configure o comportamento padrão de compressão de fotos.</string>
-    <string name="settings_help_photo_compression">Escolha se as fotos mantêm a qualidade original ou são comprimidas por padrão. No modo comprimido, escolha o formato e a qualidade.</string>
+    <string name="settings_help_photo_compression">Escolha se as fotos mantêm a qualidade original ou são comprimidas por padrão. No modo comprimido, escolha o formato e a qualidade. As fotos comprimidas são reduzidas para no máximo 2048 pixels no lado maior e o original não é mantido.</string>
     <string name="settings_cache_title">Cache do mapa</string>
     <string name="settings_cache_desc">Escolha uma fonte de mosaicos e uma política de cache para o mapa.</string>
     <string name="settings_help_cache">Selecione a fonte de mosaicos e o quanto o app mantém os mosaicos. Limpar o cache remove todos os mosaicos salvos, inclusive as áreas baixadas anteriormente.</string>
@@ -138,7 +138,7 @@
     <string name="settings_download_thread_count_label">Threads de download: %1$d</string>
     <string name="settings_experimental_label">(experimental)</string>
     <string name="settings_project_label">Projeto</string>
-    <string name="settings_project_url">github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">Projetos de código aberto</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_default_tags_title">Tags padrão</string>

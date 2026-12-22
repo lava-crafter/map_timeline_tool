@@ -93,9 +93,10 @@ object ZipImporter {
                 val recognized = logicalName in setOf(
                     "points.csv", "points.geojson", "data.geojson", "tags.csv", "point_tags.csv",
                     "settings.json", "backup_manifest.json"
-                ) || logicalName.startsWith("photos/")
+                ) || (logicalName.startsWith("photos/") && !isSystemFile(logicalName))
                 if (recognized) require(seenEntries.add(logicalName)) { "Duplicate backup entry: $normalizedName" }
-                if (logicalName.startsWith("photos/")) {
+                val isPhoto = recognized && logicalName.startsWith("photos/")
+                if (isPhoto) {
                     require(normalizedName.substringAfter('/').isNotBlank() && normalizedName.count { it == '/' } == 1) {
                         "Invalid photo entry name"
                     }
@@ -139,7 +140,7 @@ object ZipImporter {
                     hasPointTagsEntry = true
                     pointTags = MetadataCsvParser.parsePointTags(InputStreamReader(entryInput, Charsets.UTF_8),
                         MetadataCsvParser.Limits(maxRecords = limits.maxRelations))
-                } else if (normalizedName.startsWith("photos/", ignoreCase = true)) {
+                } else if (isPhoto) {
                     val photoName = "photos/" + normalizedName.substringAfter('/')
                     val digest = MessageDigest.getInstance("SHA-256")
                     val digestInput = DigestInputStream(entryInput, digest)
@@ -246,6 +247,11 @@ object ZipImporter {
             settingsJson = settingsJson,
             manifest = manifest ?: BackupManifest.LEGACY
         )
+    }
+
+    /** Files that macOS and Windows add to a folder the user opened before zipping it again; never backup photos. */
+    private fun isSystemFile(logicalName: String): Boolean = logicalName.substringAfterLast('/').let { fileName ->
+        fileName.startsWith(".") || fileName == "thumbs.db" || fileName == "desktop.ini"
     }
 
     private fun normalizeEntryName(name: String): String? {

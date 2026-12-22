@@ -163,7 +163,7 @@
     <string name="settings_help_map_operations">Manual Add, Auto-save and map centering all need precise location permission. The location is taken when you tap Add. If no precise fix is available, Manual Add asks before using an approximate or recent one, and Auto-save uses one from the last few minutes and says so. Quick Add saves only a precise, current location. This page controls add timeout, zoom buttons, and marker size.</string>
     <string name="settings_photo_compression_title">Photo compression</string>
     <string name="settings_photo_compression_desc">Configure default photo compression behavior.</string>
-    <string name="settings_help_photo_compression">Choose whether photos keep original quality or are compressed by default. In compressed mode, pick a format and compression quality.</string>
+    <string name="settings_help_photo_compression">Choose whether photos keep original quality or are compressed by default. In compressed mode, pick a format and compression quality. Compressed photos are scaled down to at most 2048 pixels on the long side, and the original is not kept.</string>
     <string name="settings_cache_title">Map cache</string>
     <string name="settings_cache_desc">Choose a tile source and cache policy for the map.</string>
     <string name="settings_help_cache">Select the live tile source and how aggressively the app keeps tiles. Clearing the cache removes all stored tiles, including previously downloaded areas. EOX Sentinel-2 Cloudless is for non-commercial use only.</string>
@@ -193,7 +193,7 @@
     <string name="tile_source_attribution_eox_sentinel2_cloudless">Sentinel-2 cloudless 2024 by EOX (modified Copernicus Sentinel data), CC BY-NC-SA 4.0.</string>
     <string name="action_cycle_map_layer">Layer</string>
     <string name="settings_project_label">Project</string>
-    <string name="settings_project_url">https://github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">https://github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">Open-source projects</string>
     <string name="about_project_label">Project</string>
     <string name="about_open_source_title">Open-source projects</string>
@@ -204,7 +204,7 @@
     <string name="about_backup_tip">Before moving to a new device, create a full ZIP backup from Settings → Backup and Restore.</string>
     <string name="about_open_repository">Open project repository</string>
     <string name="about_open_play">Open Google Play page</string>
-    <string name="about_repo_url">https://github.com/muchenjiang/map_timeline_tool</string>
+    <string name="about_repo_url">https://github.com/lava-crafter/map_timeline_tool</string>
     <string name="about_play_url">https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool</string>
     <string name="about_privacy_url" translatable="false">https://github.com/lava-crafter/map_timeline_tool/blob/main/docs/privacy.md</string>
     <string name="about_project_license_title">App license</string>

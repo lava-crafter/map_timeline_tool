@@ -133,7 +133,7 @@
     <string name="settings_noise_collect_desc">需要麦克风权限，打点后异步采集并回填；记录的是近似 dBFS，不是校准后的 SPL。</string>
     <string name="settings_photo_compression_title">图片压缩</string>
     <string name="settings_photo_compression_desc">配置拍照默认压缩行为。</string>
-    <string name="settings_help_photo_compression">可设置拍照默认使用无损或压缩。选择压缩时，可配置默认格式和压缩率。</string>
+    <string name="settings_help_photo_compression">可设置拍照默认使用无损或压缩。选择压缩时，可配置默认格式和压缩率。压缩后照片长边最多 2048 像素，且不保留原图。</string>
     <string name="settings_cache_policy_label">普通地图缓存策略</string>
     <string name="settings_satellite_cache_policy_label">卫星图缓存策略</string>
     <string name="settings_cache_source_label">地图图层源</string>
@@ -157,7 +157,7 @@
         <string name="tile_source_attribution_wikimedia">Wikimedia 地图 | 地图数据 © OpenStreetMap 贡献者</string>
         <string name="tile_source_attribution_eox_sentinel2_cloudless">EOX 提供的 Sentinel-2 无云 2024（修改自 Copernicus Sentinel 数据），CC BY-NC-SA 4.0。</string>
         <string name="action_cycle_map_layer">图层</string>
-    <string name="settings_project_url">https://github.com/muchenjiang/map_timeline_tool</string>
+    <string name="settings_project_url">https://github.com/lava-crafter/map_timeline_tool</string>
     <string name="settings_open_source_title">开源项目</string>
     <string name="settings_about">关于</string>
     <string name="settings_default_tags_title">默认标签</string>
@@ -322,7 +322,7 @@
     <string name="about_backup_tip">更换设备前，建议先到“设置 → 备份与恢复”创建完整 ZIP 备份。</string>
     <string name="about_open_repository">打开项目仓库</string>
     <string name="about_open_play">打开 Google Play 页面</string>
-    <string name="about_repo_url">https://github.com/muchenjiang/map_timeline_tool</string>
+    <string name="about_repo_url">https://github.com/lava-crafter/map_timeline_tool</string>
     <string name="about_play_url">https://play.google.com/store/apps/details?id=com.lavacrafter.maptimelinetool</string>
     <string name="toast_precise_location_failed">无法获取新的精确定位。请移到开阔处再试。</string>
     <string name="toast_cache_clear_failed">清除地图缓存失败，请重新打开应用后再试。</string>

@@ -36,10 +36,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PointPhotoUtilsTest {
     @Test
-    fun largePhotoUsesBoundedSampledDecode() = runBlocking {
+    fun largePhotoIsScaledToExactlyTheLongSideLimit() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val source = File(getPointPhotoDir(context), "large_${UUID.randomUUID()}.jpg")
-        val bitmap = Bitmap.createBitmap(4096, 3072, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(4160, 3120, Bitmap.Config.ARGB_8888)
         var generated: File? = null
         try {
             source.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
@@ -49,9 +49,8 @@ class PointPhotoUtilsTest {
             generated = File(getPointPhotoDir(context), requireNotNull(prepared.generatedPath))
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(generated.absolutePath, bounds)
-            assertTrue(bounds.outWidth <= MAX_WORKING_PHOTO_SIDE)
-            assertTrue(bounds.outHeight <= MAX_WORKING_PHOTO_SIDE)
-            assertTrue(bounds.outWidth.toLong() * bounds.outHeight <= MAX_WORKING_PHOTO_PIXELS)
+            assertEquals(MAX_COMPRESSED_PHOTO_SIDE, bounds.outWidth)
+            assertEquals(1536, bounds.outHeight)
             prepared.rollback(context)
             assertTrue(source.exists())
             assertFalse(generated.exists())
@@ -60,13 +59,6 @@ class PointPhotoUtilsTest {
             source.delete()
             generated?.delete()
         }
-    }
-
-    @Test
-    fun sampleSizeCapsLongEdgeAndPixelCount() {
-        val sample = photoDecodeSampleSize(30_000, 8_000)
-        assertTrue((30_000L + sample - 1) / sample <= MAX_WORKING_PHOTO_SIDE)
-        assertTrue(((30_000L + sample - 1) / sample) * ((8_000L + sample - 1) / sample) <= MAX_WORKING_PHOTO_PIXELS)
     }
 
     @Test
